@@ -1,0 +1,75 @@
+{
+  "rule_id": "siem-lab-kerberoasting-tgs-requests",
+  "name": "Credential Access - Kerberoasting via RC4 Service Ticket Requests",
+  "description": "One account requested Kerberos service tickets for multiple service accounts using RC4 encryption. RC4 tickets can be cracked offline, so an attacker harvests them in bulk and recovers service account passwords at leisure, without ever failing a logon.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-winevent-*",
+    "logs-other-*"
+  ],
+  "query": "event.code: (\"4769\" or \"4768\") and user.name: *",
+  "threshold": {
+    "field": [
+      "user.name"
+    ],
+    "value": 5,
+    "cardinality": []
+  },
+  "interval": "5m",
+  "from": "now-1200s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": [
+    "lab",
+    "mitre:t1558.003",
+    "tactic:credential-access",
+    "kind:active-directory"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1558/003/",
+    "https://attack.mitre.org/techniques/T1087/002/"
+  ],
+  "false_positives": [
+    "Service ticket requests are normal Active Directory traffic. This rule counts volume per requesting account because the ticket encryption type is not carried in the current log export; where that field is available, add a filter for RC4 (0x17) to cut the noise dramatically.",
+    "Legacy applications and older operating systems still negotiate RC4 for Kerberos. If a specific client generates this daily, confirm with the application owner and add an exception for that account.",
+    "Vulnerability scanners with domain credentials enumerate SPNs as part of an authenticated scan."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "user.name",
+      "source.ip",
+      "host.name",
+      "event.code"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0006",
+        "name": "Credential Access",
+        "reference": "https://attack.mitre.org/tactics/TA0006/"
+      },
+      "technique": [
+        {
+          "id": "T1558",
+          "name": "Steal or Forge Kerberos Tickets",
+          "reference": "https://attack.mitre.org/techniques/T1558/",
+          "subtechnique": [
+            {
+              "id": "T1558.003",
+              "name": "Kerberoasting",
+              "reference": "https://attack.mitre.org/techniques/T1558/003/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nAn account asked the domain controller for service tickets it does not need, in a format that is easy to crack. Nothing fails and nothing is blocked -- that is why this technique is popular. The attacker walks away with material to crack offline.\n\nService accounts often have old, weak passwords and high privileges. That combination is why this matters.\n\n## Triage steps\n\n**1. Which account made the requests?**\n`user.name` in the alert. This is the account the attacker already controls. It has been compromised regardless of what happens next.\n\n**2. Which services were targeted?**\n```\nuser.name: \"<REQUESTING_ACCOUNT>\" and event.code: \"4769\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE user.name == \"<REQUESTING_ACCOUNT>\" AND event.code == \"4769\"\n| KEEP @timestamp, event.action, user.name, source.ip, host.name, event.code\n| SORT @timestamp DESC\n| LIMIT 100\n```\nList the service accounts requested. Flag any with administrative rights or access to databases, backups or file servers -- those are the ones the attacker wants.\n\n**3. Where did the requests come from?**\n`source.ip` and `host.name`. Is this the workstation the account normally uses? A request burst from an unexpected machine means the credentials are being used elsewhere.\n\n**4. How did the requesting account get compromised?**\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, user.name, source.ip, host.name, event.code\n| SORT @timestamp DESC\n| LIMIT 100\n```\nLook back 24 hours for phishing, script execution or credential dumping on that host.\n\n**5. Have the targeted service accounts been used since?**\n```\nuser.name: \"<SERVICE_ACCOUNT>\" and event.category: \"authentication\" and event.outcome: \"success\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE user.name == \"<SERVICE_ACCOUNT>\" AND event.category == \"authentication\" AND event.outcome == \"success\"\n| KEEP @timestamp, event.action, user.name, source.ip, host.name, event.code\n| SORT @timestamp DESC\n| LIMIT 100\n```\nA successful logon by a targeted service account from a new host means the password has already been cracked. **Escalate P1.**\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| A targeted service account logged on from a new host (step 5) | **Escalate P1** |\n| Requests came from an unexpected machine (step 3) | **Escalate to L2** |\n| Privileged service accounts among the targets (step 2) | **Escalate to L2** |\n| Single legacy client, same account daily, known application | Close, request an exception and raise a ticket to fix the encryption type |\n\n## Escalate with\n- The requesting `user.name` and the source host\n- **The full list of targeted service accounts**, privileged ones marked\n- How the requesting account was likely compromised (step 4)\n- Whether any targeted account has been used since (step 5)\n\n## Containment note\nEvery targeted service account should be treated as compromised and its password rotated. Cracking happens offline, so there is no way to tell from logs whether it succeeded.",
+  "actions": []
+}

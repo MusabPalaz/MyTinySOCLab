@@ -1,0 +1,72 @@
+{
+  "rule_id": "siem-lab-port-scan-horizontal",
+  "name": "Network Discovery - Horizontal Scan Against Many Hosts",
+  "description": "A single source IP attempted blocked connections to a large number of distinct destination hosts in a short window. This is a horizontal scan: few ports across many machines, used to find which hosts are alive and running a specific service. It usually precedes an exploitation attempt.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-fortigate-*",
+    "logs-other-*"
+  ],
+  "query": "event.category: \"network\" and event.outcome: \"failure\" and destination.port: *",
+  "threshold": {
+    "field": [
+      "source.ip"
+    ],
+    "value": 20,
+    "cardinality": [
+      {
+        "field": "destination.ip",
+        "value": 20
+      }
+    ]
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "medium",
+  "risk_score": 47,
+  "tags": [
+    "lab",
+    "mitre:t1046",
+    "tactic:discovery",
+    "kind:threshold"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1046/"
+  ],
+  "false_positives": [
+    "An authorised vulnerability scanner (Nessus, OpenVAS, Qualys) running in its scheduled window produces exactly this pattern. Confirm the scanner IP and schedule.",
+    "Asset discovery and inventory tools such as Lansweeper or nmap -sn sweep the network the same way.",
+    "A misconfigured application retrying connections to many hosts after a DNS or routing change."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "source.ip",
+      "destination.ip",
+      "destination.port",
+      "observer.product"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0007",
+        "name": "Discovery",
+        "reference": "https://attack.mitre.org/tactics/TA0007/"
+      },
+      "technique": [
+        {
+          "id": "T1046",
+          "name": "Network Service Discovery",
+          "reference": "https://attack.mitre.org/techniques/T1046/"
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nOne IP address is knocking on the same door across many machines, looking for one that opens. The firewall blocked these attempts, but the attacker still learns which hosts responded and which did not.\n\n## Triage steps\n\n**1. Is the source internal or external?**\nCheck `source.ip` in the alert.\n- **Internal** (10.x, 172.16-31.x, 192.168.x): this is either an authorised scanner or a compromised machine that is now scanning from inside. Higher priority.\n- **External**: internet background noise is constant. Still check step 3 -- what matters is whether anything got through.\n\n**2. Is it a known scanner?**\nCompare `source.ip` against the vulnerability management and asset discovery scanner list. If it matches and the alert time falls in the scheduled scan window, close it and request an exception.\n\n**3. Did anything succeed?** This is the key question.\n```\nsource.ip: \"<SOURCE_IP>\" and event.outcome: \"success\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE source.ip == \"<SOURCE_IP>\" AND event.outcome == \"success\"\n| KEEP @timestamp, event.action, source.ip, destination.ip, destination.port, observer.product\n| SORT @timestamp DESC\n| LIMIT 100\n```\nSet the time range from the alert time to now.\n- **No results**: the firewall held. Lower priority.\n- **Any results**: the scan found something open. **Escalate to L2** and note which destination and port succeeded.\n\n**4. Which ports were targeted?**\nOpen the alert and look at `destination.port`. Some ports change the priority:\n- 445, 139 (SMB), 3389 (RDP), 22 (SSH): commonly used for lateral movement. Raise priority.\n- 80, 443: could be routine web crawling from outside.\n\n**5. Decide.**\n\n| Finding | Action |\n|---|---|\n| Any successful connection from the same source (step 3) | **Escalate to L2** |\n| Internal source, not a known scanner | **Escalate to L2** -- possible compromised host |\n| Known scanner in its scheduled window | Close, request exception |\n| External source, everything blocked, common web ports | Close as internet background noise |\n\n## When escalating, include\n- `source.ip`, whether it is internal or external, and the resolved owner if internal\n- The number of distinct destination hosts touched\n- The ports targeted\n- Any successful connection found in step 3\n\n## Related\nIf you see this from an internal host, also check whether that host has other alerts. A machine that starts scanning the network was usually compromised first.",
+  "actions": []
+}

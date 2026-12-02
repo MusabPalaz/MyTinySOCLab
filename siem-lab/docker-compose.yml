@@ -1,0 +1,428 @@
+# =============================================================================
+#  Open-Source SIEM Lab  --  Docker Compose
+# -----------------------------------------------------------------------------
+#  Fluent Bit -> Kafka -> Logstash -> Elasticsearch -> Kibana
+#
+#  LAB NOTU: Bu kurulum EGITIM/TEST amaclidir.
+#    * Basic authentication ACIK, TLS KAPALI (bkz. README "Guvenlik Notlari")
+#    * Tek dugum (single-node) Kafka ve Elasticsearch
+#    * Replica sayisi 0 -> tek dugumde cluster "green" kalabilsin diye
+#  Uretimde: TLS, coklu dugum, replica >= 1, snapshot ve rol bazli erisim sart.
+# =============================================================================
+
+name: siem-lab
+
+# --- Ozel SIEM agi ----------------------------------------------------------
+# Servisler birbirine Docker DNS (servis/hostname) uzerinden erisir.
+networks:
+  siem-net:
+    name: siem-net
+    driver: bridge
+
+# --- Kalici veri hacimleri --------------------------------------------------
+volumes:
+  kafka-data:
+    name: siem-kafka-data
+  es-data:
+    name: siem-es-data
+  es-snapshots:
+    name: siem-es-snapshots
+  kibana-data:
+    name: siem-kibana-data
+  logstash-data:
+    name: siem-logstash-data
+  keycloak-data:
+    name: siem-keycloak-data
+
+services:
+
+  # ===========================================================================
+  #  AGENT: "Kafka Broker"        ROL: Aggregation / Buffer / Event Streaming
+  # ---------------------------------------------------------------------------
+  #  Uretici (Fluent Bit) ile tuketiciyi (Logstash) birbirinden ayirir.
+  #  Logstash veya Elasticsearch dususe gecerse olaylar burada tamponlanir.
+  #  KRaft modu -> ZooKeeper YOK (tek dugum, broker + controller ayni process).
+  # ===========================================================================
+  kafka:
+    image: apache/kafka:${KAFKA_VERSION}
+    container_name: siem-kafka
+    hostname: siem-kafka
+    restart: unless-stopped
+    networks: [siem-net]
+    ports:
+      # LAN'daki Fluent Bit ajanlarinin ulasabilmesi icin host'a aciliyor.
+      - "${KAFKA_EXTERNAL_PORT}:9092"
+    environment:
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID}
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@siem-kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # INTERNAL : Docker agi ici (Logstash bunu kullanir)
+      # EXTERNAL : LAN'daki Fluent Bit ajanlari (SIEM_HOST olarak duyurulur)
+      # DIKKAT: CONTROLLER listener'i 0.0.0.0'a BAGLANAMAZ.
+      # KRaft kombine modda (broker+controller) Kafka 3.9, controller listener'ini
+      # de "advertised" kabul eder ve 0.0.0.0 routable olmadigi icin reddeder:
+      #   "advertised.listeners cannot use the nonroutable meta-address 0.0.0.0"
+      # Bu yuzden controller, container'in kendi hostname'ine baglanir.
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092,CONTROLLER://siem-kafka:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://siem-kafka:29092,EXTERNAL://${SIEM_HOST}:${KAFKA_EXTERNAL_PORT}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      # Tek dugum -> her sey replication factor 1
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topic'ler bilerek elle olusturulur -> yanlis yazilan topic sessizce olusmasin
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP_OPTS}
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      # "Container ayakta" yetmez; broker gercekten API'ye cevap veriyor mu?
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 15s
+      retries: 20
+      start_period: 30s
+    mem_limit: 2g
+
+  # ===========================================================================
+  #  AGENT: "Kafka Topic Initializer"   ROL: One-shot bootstrap
+  # ---------------------------------------------------------------------------
+  #  'security-events' topic'ini olusturur, sonra kapanir. Surekli calismaz.
+  # ===========================================================================
+  kafka-topic-init:
+    image: apache/kafka:${KAFKA_VERSION}
+    container_name: siem-kafka-topic-init
+    networks: [siem-net]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        # Iki topic olusturulur:
+        #   ${KAFKA_TOPIC}      ham olaylar -> Logstash normalize eder
+        #   ${KAFKA_TOPIC_ECS}  zaten ECS   -> Logstash oldugu gibi gecirir
+        # $$T yaziliyor cunku tek $ Compose tarafindan yorumlanir; $$ kacistir.
+        for T in ${KAFKA_TOPIC} ${KAFKA_TOPIC_ECS}; do
+          echo "[topic-init] $$T olusturuluyor (varsa dokunulmuyor)..."
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server siem-kafka:29092             --create --if-not-exists --topic $$T             --partitions 3 --replication-factor 1             --config retention.ms=604800000             --config cleanup.policy=delete
+        done
+        echo "[topic-init] Mevcut topic listesi:"
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server siem-kafka:29092 --list
+        echo "[topic-init] TAMAM"
+
+  # ===========================================================================
+  #  AGENT: "Elasticsearch Node"   ROL: Storage / Indexing / Search
+  # ---------------------------------------------------------------------------
+  #  Normalize edilmis olaylarin saklandigi ve arandigi katman.
+  # ===========================================================================
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${STACK_VERSION}
+    container_name: siem-elasticsearch
+    hostname: siem-elasticsearch
+    restart: unless-stopped
+    networks: [siem-net]
+    ports:
+      # Dogrulama/curl icin host'a aciliyor. Prod'da bu port disari acilmamali.
+      - "${ES_PORT}:9200"
+    environment:
+      node.name: siem-es-01
+      cluster.name: siem-lab
+      discovery.type: single-node
+      # Snapshot deposunun yolu. STATIK ayar -- calisan kumeye API ile
+      # eklenemez, ES bu dizini baslangicta taniyor olmali. Ayri bir volume'de
+      # durur ki konteyner silinse bile yedek ayakta kalsin.
+      path.repo: /usr/share/elasticsearch/snapshots
+      bootstrap.memory_lock: "true"
+      ES_JAVA_OPTS: ${ES_JAVA_OPTS}
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      # --- Guvenlik: kimlik dogrulama ACIK, TLS lab icin KAPALI --------------
+      xpack.security.enabled: "true"
+      xpack.security.enrollment.enabled: "false"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      xpack.license.self_generated.type: basic
+      # GeoIP/ASN zenginlestirmesi icin veritabani indirmesi.
+      # Elastic'in servisinden (geoip.elastic.co) 3 gunde bir GeoLite2-City,
+      # -Country ve -ASN cekilir. Disariya cikan TEK baglanti budur.
+      # Kapatirsan source.geo.* ve source.as.* alanlari hic dolmaz; coğrafya
+      # kullanan kural (impossible travel) ve paneller bos doner.
+      ingest.geoip.downloader.enabled: "true"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+      - es-snapshots:/usr/share/elasticsearch/snapshots
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS -u "elastic:${ELASTIC_PASSWORD}" http://localhost:9200/_cluster/health | grep -qE '"status":"(green|yellow)"'
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 45s
+    mem_limit: 4g
+
+  # ===========================================================================
+  #  AGENT: "Elasticsearch Setup"   ROL: One-shot bootstrap
+  # ---------------------------------------------------------------------------
+  #  * kibana_system parolasini ayarlar
+  #  * Logstash icin kisitli yazma rolu + kullanicisi olusturur
+  #  * logs-security-* index template'ini yukler
+  # ===========================================================================
+  es-setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${STACK_VERSION}
+    container_name: siem-es-setup
+    networks: [siem-net]
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      ES_URL: http://siem-elasticsearch:9200
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      KIBANA_SYSTEM_PASSWORD: ${KIBANA_SYSTEM_PASSWORD}
+      LOGSTASH_ES_USER: ${LOGSTASH_ES_USER}
+      LOGSTASH_ES_PASSWORD: ${LOGSTASH_ES_PASSWORD}
+    volumes:
+      - ./elasticsearch/config:/setup:ro
+    entrypoint: ["/bin/bash", "/setup/es-setup.sh"]
+
+  # ===========================================================================
+  #  AGENT: "Logstash Pipeline"   ROL: Parse / Normalize / Enrich (ECS)
+  # ---------------------------------------------------------------------------
+  #  Kafka'dan JSON olay tuketir, ECS alan adlarina cevirir, ES'e yazar.
+  #  Host'a hicbir port acmaz -- disaridan erisilmesine gerek yok.
+  # ===========================================================================
+  logstash:
+    image: docker.elastic.co/logstash/logstash:${STACK_VERSION}
+    container_name: siem-logstash
+    hostname: siem-logstash
+    restart: unless-stopped
+    networks: [siem-net]
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-topic-init:
+        condition: service_completed_successfully
+      elasticsearch:
+        condition: service_healthy
+      es-setup:
+        condition: service_completed_successfully
+    environment:
+      LS_JAVA_OPTS: ${LS_JAVA_OPTS}
+      # Pipeline dosyasi bu degiskenleri ${...} ile okur
+      KAFKA_BOOTSTRAP: siem-kafka:29092
+      KAFKA_TOPIC: ${KAFKA_TOPIC}
+      KAFKA_TOPIC_ECS: ${KAFKA_TOPIC_ECS}
+      ES_HOSTS: http://siem-elasticsearch:9200
+      ES_USER: ${LOGSTASH_ES_USER}
+      ES_PASSWORD: ${LOGSTASH_ES_PASSWORD}
+    volumes:
+      - ./logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
+      - ./logstash/config/pipelines.yml:/usr/share/logstash/config/pipelines.yml:ro
+      - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - logstash-data:/usr/share/logstash/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9600/_node/pipelines/security >/dev/null"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+    mem_limit: 2g
+
+  # ===========================================================================
+  #  AGENT: "Kibana UI"   ROL: Visualization / Hunting / Dashboards / Alerting
+  # ===========================================================================
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${STACK_VERSION}
+    container_name: siem-kibana
+    hostname: siem-kibana
+    restart: unless-stopped
+    networks: [siem-net]
+    ports:
+      - "${KIBANA_PORT}:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      es-setup:
+        condition: service_completed_successfully
+    environment:
+      SERVER_NAME: siem-kibana
+      SERVER_HOST: "0.0.0.0"
+      SERVER_PUBLICBASEURL: http://localhost:${KIBANA_PORT}
+      ELASTICSEARCH_HOSTS: '["http://siem-elasticsearch:9200"]'
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_SYSTEM_PASSWORD}
+      # Alerting/rule'larin diske sifreli yazilabilmesi icin zorunlu (32+ karakter)
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTEDSAVEDOBJECTS_KEY}
+      XPACK_SECURITY_ENCRYPTIONKEY: ${KIBANA_SECURITY_KEY}
+      XPACK_REPORTING_ENCRYPTIONKEY: ${KIBANA_REPORTING_KEY}
+      I18N_LOCALE: en
+    volumes:
+      - kibana-data:/usr/share/kibana/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:5601/api/status | grep -q '\"level\":\"available\"'"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+    mem_limit: 2g
+
+  # ===========================================================================
+  #  AGENT: "Keycloak"   ROL: Kimlik Saglayici (IdP)
+  # ---------------------------------------------------------------------------
+  #  OIDC/OAuth2 kimlik saglayici. Black Ticket'in SSO'su buna baglanir; boylece
+  #  labda GERCEK kimlik dogrulama olayi olusur -- basarisiz parola, MFA, rol
+  #  verme, client secret degisimi.
+  #
+  #  NEDEN KIBANA BUNA BAGLANMIYOR
+  #  Elasticsearch'un OIDC realm'i Platinum lisans istiyor. Basic'te denendi:
+  #      "current license is non-compliant for [oidc]"
+  #  Bu yuzden Kibana native kimlik dogrulamada kaliyor; Keycloak'in musterisi
+  #  Black Ticket oluyor.
+  #
+  #  NEDEN start-dev
+  #  Gomulu H2 veritabaniyla calisir, ayri bir Postgres gerekmez. Lab icin
+  #  dogru tercih; uretimde 'start' + harici veritabani kullanilir.
+  # ===========================================================================
+  keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION}
+    container_name: siem-keycloak
+    hostname: siem-keycloak
+    restart: unless-stopped
+    networks: [siem-net]
+    ports:
+      - "${KEYCLOAK_PORT}:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      # Saglik ucunu ac -- healthcheck bunu kullanir
+      KC_HEALTH_ENABLED: "true"
+    command: ["start-dev"]
+    healthcheck:
+      # Keycloak imajinda curl/wget YOK. Kabugun /dev/tcp'siyle yokluyoruz.
+      # HTTP satir sonu CRLF olmak zorunda: sadece LF gonderilirse Keycloak
+      # istegi tamamlanmis saymaz, cevap gelmez ve healthcheck sonsuza kadar
+      # 'starting' gorunur -- konteyner calisiyor olsa bile.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          cat <&3 | grep -q UP
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 45s
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+    mem_limit: 1g
+
+  # ===========================================================================
+  #  AGENT: "Web Uygulamasi"   ROL: WAF'in koruyacagi arka uc
+  # ---------------------------------------------------------------------------
+  #  Kasten sade tutuldu. Amac uygulamayi gostermek degil, WAF'in onunde
+  #  duracak bir hedef olmasi. Uretimde burasi gercek uygulamadir.
+  # ===========================================================================
+  webapp:
+    image: nginx:alpine
+    container_name: siem-webapp
+    hostname: siem-webapp
+    restart: unless-stopped
+    networks: [siem-net]
+    mem_limit: 64m
+
+  # ===========================================================================
+  #  AGENT: "WAF"   ROL: Web Uygulama Guvenlik Duvari
+  # ---------------------------------------------------------------------------
+  #  nginx + ModSecurity 3 + OWASP Core Rule Set. Korunan uygulamanin onune
+  #  ters vekil olarak girer: istek once buradan gecer, temizse arka uca
+  #  iletilir. Engellenen istek arka uca HIC ULASMAZ.
+  #
+  #  NEDEN OWASP CRS
+  #  Referans uygulama bu. Kural setini kendin yazmazsin -- hazir seti alir,
+  #  KENDI uygulamana gore ayarlarsin. Isin adi zaten "ruleset tuning".
+  #
+  #  MODSEC_RULE_ENGINE NEDEN ACIKCA YAZILI
+  #  Imaj varsayilani 'on' ama bu deger sessizce degisebilen turden.
+  #  'DetectionOnly' yazilirsa WAF saldiriyi GORUR, LOGLAR ama ENGELLEMEZ --
+  #  disaridan calisiyor gorunur. Yeni bir uygulamada bilincli olarak once
+  #  DetectionOnly ile izlenir, yanlis pozitifler temizlenince On'a alinir.
+  #
+  #  AUDIT LOG STDOUT'A
+  #  Guvenlik olaylari JSON olarak stdout'a yazilir; waf-feed.py 'docker logs'
+  #  ile okuyup SIEM'e tasir -- platform loglarindaki desenin aynisi.
+  #  RelevantOnly: sadece 4xx/5xx (404 haric). Gecen normal trafik audit
+  #  loguna girmez; guvenlik olayi istiyorsak dogru ayar budur.
+  #
+  #  PARANOYA ve ESIK ayarlari env ile DEGIL, waf/tuning.conf ile veriliyor --
+  #  CRS'in tuning icin ayirdigi dosya orasi.
+  # ===========================================================================
+  waf:
+    image: owasp/modsecurity-crs:nginx
+    container_name: siem-waf
+    hostname: siem-waf
+    restart: unless-stopped
+    networks: [siem-net]
+    depends_on: [webapp]
+    ports:
+      - "${WAF_PORT}:8080"
+    environment:
+      BACKEND: http://siem-webapp:80
+      PORT: "8080"
+      MODSEC_RULE_ENGINE: "On"
+      MODSEC_AUDIT_ENGINE: RelevantOnly
+      MODSEC_AUDIT_LOG: /dev/stdout
+      MODSEC_AUDIT_LOG_FORMAT: JSON
+      MODSEC_AUDIT_LOG_PARTS: ABIJDEFHZ
+      MODSEC_TAG: siem-lab
+      NGINX_ENTRYPOINT_QUIET_LOGS: "1"
+    volumes:
+      # CRS'in tuning icin ayirdigi dosya adi: kurallardan (901+) ONCE yuklenir.
+      # Kural dosyalarini duzenlemek yanlis yontemdir -- guncellemede kaybolur.
+      - ./waf/tuning.conf:/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
+    mem_limit: 512m
+
+  # ---------------------------------------------------------------------------
+  # MailHog -- laba ozel SMTP tuzagi.
+  #
+  # NEDEN VAR
+  # Kibana'nin Email konnektoru GOLD lisans ister; bu kumede kapali (olculdu).
+  # Ama mail atmak icin Gold gerekmiyor -- alarm verisi zaten Basic'te alarm
+  # indeksinde duruyor. alert-mail.py oradan okuyup SMTP ile gonderiyor.
+  #
+  # Gonderilen mail DISARIYA CIKMAZ: MailHog her seyi yakalar, bellekte tutar
+  # ve web arayuzunde gosterir. Gercek posta kutusu, gercek parola, gercek
+  # alici yok. Uretimde bu servisin yerine kurumsal SMTP relay'i konur;
+  # alert-mail.py'nin tek degisecek yeri .env'deki SMTP_HOST olur.
+  #
+  # Kalici depolama yok (bellek): lab yeniden baslayinca kutu bosalir.
+  # Bilincli tercih -- boylece volumes blogu hic degistirilmedi.
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: siem-mailhog
+    hostname: siem-mailhog
+    restart: unless-stopped
+    networks: [siem-net]
+    ports:
+      - "${MAILHOG_SMTP_PORT}:1025"   # SMTP  -- alert-mail.py buraya baglanir
+      - "${MAILHOG_UI_PORT}:8025"     # HTTP  -- gelen maili burada oku
+    mem_limit: 128m

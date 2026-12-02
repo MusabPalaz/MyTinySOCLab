@@ -1,0 +1,26 @@
+# =============================================================================
+#  Logstash dugum ayarlari  (pipeline mantigi burada DEGIL -> pipeline/*.conf)
+# =============================================================================
+
+node.name: siem-logstash-01
+
+# --- Monitoring / health API ------------------------------------------------
+# Sadece container ici + siem-net icinden erisilir, host'a acilmaz.
+api.http.host: "0.0.0.0"
+api.http.port: 9600
+
+# --- Log seviyesi -----------------------------------------------------------
+log.level: info
+log.format: plain
+
+# --- Pipeline dosyalarini degistirince yeniden baslatmaya gerek yok ---------
+config.reload.automatic: true
+config.reload.interval: 15s
+
+# --- Lab: Elastic'e monitoring verisi gonderme -------------------------------
+xpack.monitoring.enabled: false
+
+# --- Olay siralamasi --------------------------------------------------------
+# false -> birden fazla worker ile paralel isleme (daha yuksek throughput).
+# SIEM'de sira onemliyse (nadiren) true + pipeline.workers: 1 gerekir.
+pipeline.ordered: false

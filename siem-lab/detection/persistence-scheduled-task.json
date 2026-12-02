@@ -1,0 +1,87 @@
+{
+  "rule_id": "siem-lab-persistence-scheduled-task",
+  "name": "Persistence - Scheduled Task or Autorun Entry Created",
+  "description": "A scheduled task or an autorun entry was created on an endpoint. This is how an attacker survives a reboot. On its own it is routine administration; following any other alert on the same host, it means the attacker intends to stay.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-winevent-*",
+    "logs-other-*"
+  ],
+  "query": "event.code: (\"4698\" or \"4700\" or \"4702\") or (process.executable: *schtasks.exe and process.command_line: (*Create* or *Change*)) or process.command_line: (*New-ScheduledTask* or *Register-ScheduledTask* or *CurrentVersion*)",
+  "threshold": {
+    "field": [
+      "host.name"
+    ],
+    "value": 1,
+    "cardinality": []
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "medium",
+  "risk_score": 47,
+  "tags": [
+    "lab",
+    "mitre:t1053.005",
+    "mitre:t1547.001",
+    "tactic:persistence"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1053/005/",
+    "https://attack.mitre.org/techniques/T1547/001/"
+  ],
+  "false_positives": [
+    "Software installers create scheduled tasks for updaters. Very common; check whether the task name matches a known vendor.",
+    "Deployment and patch management tooling creates tasks as part of normal operation.",
+    "Administrators automating maintenance."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "host.name",
+      "user.name",
+      "process.command_line",
+      "process.parent.executable"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0003",
+        "name": "Persistence",
+        "reference": "https://attack.mitre.org/tactics/TA0003/"
+      },
+      "technique": [
+        {
+          "id": "T1053",
+          "name": "Scheduled Task/Job",
+          "reference": "https://attack.mitre.org/techniques/T1053/",
+          "subtechnique": [
+            {
+              "id": "T1053.005",
+              "name": "Scheduled Task",
+              "reference": "https://attack.mitre.org/techniques/T1053/005/"
+            }
+          ]
+        },
+        {
+          "id": "T1547",
+          "name": "Boot or Logon Autostart Execution",
+          "reference": "https://attack.mitre.org/techniques/T1547/",
+          "subtechnique": [
+            {
+              "id": "T1547.001",
+              "name": "Registry Run Keys / Startup Folder",
+              "reference": "https://attack.mitre.org/techniques/T1547/001/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nSomething arranged to run again automatically. Most of the time this is an installer. The question is what the task actually runs.\n\n**Check for other alerts on this host before anything else.** Persistence following another alert converts that alert from suspicious to confirmed.\n\n## Triage steps\n\n**1. Check for other alerts on this host.**\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, host.name, user.name, process.command_line, process.parent.executable\n| SORT @timestamp DESC\n| LIMIT 100\n```\nWiden to the last 24 hours in the Alerts view. If anything else fired -- suspicious script, UAC bypass, security tooling disabled -- **escalate to L2** and stop here.\n\n**2. What does the task run?**\nRead `process.command_line`. The task action is the part that matters:\n- A signed vendor executable under Program Files: likely an updater.\n- `powershell.exe`, `mshta.exe`, `rundll32.exe`: **escalate.**\n- Anything under Users, Temp, Public, AppData or ProgramData: **escalate.**\n\n**3. When does it trigger?**\n`ONLOGON`, `ONSTART` and short repeat intervals are what attackers choose. A daily 03:00 update check is what vendors choose.\n\n**4. Check the privilege level.**\n`/RL HIGHEST` means the task runs elevated. Combined with a suspicious action path, that is escalation.\n\n**5. Who created it?**\nA deployment service account is expected. An interactive standard user is not.\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Another alert on the same host (step 1) | **Escalate to L2** |\n| Task runs a script host or a binary in a user-writable path | **Escalate to L2** |\n| ONLOGON or ONSTART trigger with /RL HIGHEST | **Escalate to L2** |\n| Known vendor updater, signed path, matching install activity | Close, request an exception for that task name |\n\n## Escalate with\n- Full `process.command_line` including the task name and action\n- `host.name`, `user.name`\n- The trigger type and privilege level\n- The other alerts found in step 1",
+  "actions": []
+}

@@ -1,0 +1,59 @@
+{
+  "rule_id": "siem-lab-siem-console-brute-force",
+  "name": "SIEM Console - Repeated Failed Logins to Kibana",
+  "description": "Repeated failed logins against the SIEM console itself. The SIEM holds the evidence for every other investigation, so an attacker who gets in can read everything and delete the trail. Failed logins here are near-zero in normal operation, which makes even a handful significant.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": ["logs-platform-*"],
+  "query": "event.code: \"KIBANA_LOGIN_FAILED\" and user.name: *",
+  "threshold": {
+    "field": ["user.name"],
+    "value": 5,
+    "cardinality": []
+  },
+  "interval": "1m",
+  "from": "now-900s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": ["lab", "mitre:t1110.001", "tactic:credential-access", "kind:threshold", "kind:platform"],
+  "references": [
+    "https://attack.mitre.org/techniques/T1110/001/"
+  ],
+  "false_positives": [
+    "An analyst who forgot their password. Usually 2-3 attempts, then a successful login from the same browser.",
+    "A saved browser password that went stale after a password change - repeats at a steady interval until the user notices.",
+    "A monitoring script configured with old credentials. Look for perfectly regular timing."
+  ],
+  "investigation_fields": {
+    "field_names": ["user.name", "service.name", "log.level", "message"]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0006",
+        "name": "Credential Access",
+        "reference": "https://attack.mitre.org/tactics/TA0006/"
+      },
+      "technique": [
+        {
+          "id": "T1110",
+          "name": "Brute Force",
+          "reference": "https://attack.mitre.org/techniques/T1110/",
+          "subtechnique": [
+            {
+              "id": "T1110.001",
+              "name": "Password Guessing",
+              "reference": "https://attack.mitre.org/techniques/T1110/001/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\n\nSomeone is failing to log into the SIEM console repeatedly. This is not an ordinary account: the SIEM holds the logs for every other system, so whoever gets in can read everything and, worse, can delete the record of what they did.\n\nIn normal operation failed logins here are essentially zero. The baseline in this lab was **0 per day** outside of testing.\n\n## Triage steps\n\n**1. Who is the account and does it exist?**\n```\nevent.code: \"KIBANA_LOGIN_FAILED\" and user.name: \"<USERNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-platform-*\n| WHERE event.code == \"KIBANA_LOGIN_FAILED\" AND user.name == \"<USERNAME>\"\n| KEEP @timestamp, user.name, service.name, message\n| SORT @timestamp DESC\n| LIMIT 50\n```\nIf the account does not exist in Kibana at all, this is not a forgotten password - somebody is guessing usernames.\n\n**2. How fast were the attempts?**\n```\nFROM logs-platform-*\n| WHERE event.code == \"KIBANA_LOGIN_FAILED\"\n| STATS deneme = COUNT(*), ilk = MIN(@timestamp), son = MAX(@timestamp) BY user.name\n| EVAL saniye = ROUND((TO_LONG(son) - TO_LONG(ilk)) / 1000.0, 1)\n| SORT deneme DESC\n```\n\n| Pattern | Meaning |\n|---|---|\n| 2-3 attempts over a minute, then success | Forgotten password. Close it. |\n| Perfectly regular interval | A script with stale credentials. Find and fix it. |\n| Many attempts in seconds | **Automated. Escalate.** |\n| Several different usernames | **Username enumeration. Escalate.** |\n\n**3. Did any attempt succeed?**\nThis is the question that matters. Look for the account's activity right after the failures:\n```\nFROM logs-platform-*\n| WHERE user.name == \"<USERNAME>\"\n| KEEP @timestamp, event.outcome, message\n| SORT @timestamp ASC\n```\n\n**4. Check what else changed.**\nIf the login succeeded, look for role or user changes on the platform straight after:\n```\nFROM logs-platform-*\n| WHERE message LIKE \"*updated role*\" OR message LIKE \"*created user*\"\n| KEEP @timestamp, service.name, message\n| SORT @timestamp DESC\n```\n\n## Known blind spot\n\nThis rule only sees logins through the **Kibana web interface**. Direct API access to Elasticsearch (curl, scripts, API keys) is **not logged at all** on a Basic licence - Elastic's audit logging is a Platinum feature. Someone using the `elastic` password against port 9200 leaves no trace.\n\nSo a clean result here does not mean nobody touched the data. Closing that gap needs either a Platinum licence or a reverse proxy in front of Elasticsearch that logs every request.\n\n## If confirmed\n\n1. Reset the password of the targeted account.\n2. Check whether that account has a role beyond what it needs (`rbac/ROLLER.md`).\n3. Review `.kibana-event-log-*` for what the account did if any login succeeded.\n4. Escalate - an attack on the SIEM is an attack on the ability to investigate every other attack.",
+  "actions": []
+}

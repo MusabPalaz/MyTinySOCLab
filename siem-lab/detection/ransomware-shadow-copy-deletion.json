@@ -1,0 +1,73 @@
+{
+  "rule_id": "siem-lab-ransomware-shadow-copy-deletion",
+  "name": "Ransomware - Shadow Copy or Backup Catalog Deletion",
+  "description": "A command was executed to delete Volume Shadow Copies, the backup catalog, or to disable Windows recovery. Ransomware does this immediately before encryption so that victims cannot restore their files. Legitimate administrators almost never run these commands.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-winevent-*",
+    "logs-other-*"
+  ],
+  "query": "(process.executable: (*vssadmin.exe or *wbadmin.exe or *bcdedit.exe or *wmic.exe) and process.command_line: (*delete* or *shadowcopy* or *recoveryenabled* or *bootstatuspolicy*)) or process.command_line: (*delete* and *shadows*) or process.command_line: (*delete* and *catalog*) or process.command_line: (*shadowcopy* and *delete*)",
+  "threshold": {
+    "field": [
+      "host.name"
+    ],
+    "value": 1,
+    "cardinality": []
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "critical",
+  "risk_score": 99,
+  "tags": [
+    "lab",
+    "mitre:t1490",
+    "tactic:impact",
+    "kind:ransomware",
+    "priority:p1"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1490/",
+    "https://attack.mitre.org/techniques/T1486/"
+  ],
+  "false_positives": [
+    "Backup software performing scheduled catalog maintenance. Verify the parent process is the backup agent and that the schedule matches.",
+    "An administrator reclaiming disk space during a documented maintenance window."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "host.name",
+      "user.name",
+      "process.command_line",
+      "process.parent.executable"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0040",
+        "name": "Impact",
+        "reference": "https://attack.mitre.org/tactics/TA0040/"
+      },
+      "technique": [
+        {
+          "id": "T1490",
+          "name": "Inhibit System Recovery",
+          "reference": "https://attack.mitre.org/techniques/T1490/"
+        },
+        {
+          "id": "T1486",
+          "name": "Data Encrypted for Impact",
+          "reference": "https://attack.mitre.org/techniques/T1486/"
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nSomeone is destroying the ability to recover files. In a ransomware operation this happens minutes before encryption starts. **Treat this as an incident in progress, not as a normal alert queue item.**\n\n## Act first, investigate second\nIf this host is not a backup server, notify the on-call incident responder before completing triage. Minutes matter here.\n\n## Triage steps\n\n**1. Read the command.**\n`process.command_line` in the alert. `vssadmin delete shadows /all /quiet` and `wbadmin delete catalog -quiet` are the classic ransomware pair. The `/quiet` and `-quiet` flags exist to avoid a confirmation prompt -- an administrator working interactively would not need them.\n\n**2. Check the parent process.**\n`process.parent.executable` tells you what launched it. A backup agent is plausible. `cmd.exe`, `powershell.exe`, an Office application or a binary in Downloads or Temp is not.\n\n**3. Look for encryption already running.**\n```\nhost.name: \"<HOSTNAME>\" and event.code: \"4663\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\" AND event.code == \"4663\"\n| KEEP @timestamp, event.action, host.name, user.name, process.command_line, process.parent.executable\n| SORT @timestamp DESC\n| LIMIT 100\n```\nA burst of file access events means encryption has started.\n\n**4. Look for what came before.**\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, host.name, user.name, process.command_line, process.parent.executable\n| SORT @timestamp DESC\n| LIMIT 100\n```\nSet the range to the last 4 hours. Look for a downloaded executable, security tooling being disabled, or an unusual logon.\n\n**5. Check whether it spread.**\n```\nuser.name: \"<USERNAME>\" and event.category: \"authentication\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE user.name == \"<USERNAME>\" AND event.category == \"authentication\"\n| KEEP @timestamp, event.action, host.name, user.name, process.command_line, process.parent.executable\n| SORT @timestamp DESC\n| LIMIT 100\n```\nRansomware operators authenticate to file servers before encrypting them. Note every host this account touched.\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Host is not a backup server | **Escalate P1 immediately.** Do not wait to finish triage. |\n| Parent is a shell, Office app, or an unknown binary | **Escalate P1** |\n| File access burst already visible (step 3) | **Escalate P1.** Encryption is running. |\n| Backup agent parent, documented maintenance window | Close, request an exception for that agent |\n\n## Escalate with\n- `host.name`, `user.name`, full `process.command_line`\n- `process.parent.executable`\n- Whether file access events were seen (step 3)\n- Every host the account authenticated to (step 5)",
+  "actions": []
+}

@@ -1,0 +1,29 @@
+{
+  "ad": "siem-haftalik",
+  "etkin": false,
+  "katman": "differential",
+  "aciklama": "Orta katman. Gunluk yedekler dustukten sonra geriye kalan haftalik kurtarma noktalari. Bir sorunun gecen hafta baslamis oldugu anlasildiginda buraya donulur.",
+  "kapsam_notu": "squid, dns ve other DISLANDI -- saklama sureleri 30 gun. 35 gun yasayan bir yedek onlari tasirsa ILM'in sildigi gezinme gecmisi yedekte yasamaya devam ederdi.",
+  "politika": {
+    "schedule": "0 30 2 ? * SUN",
+    "name": "<siem-haftalik-{now/d}>",
+    "repository": "siem-yedek",
+    "config": {
+      "indices": [
+        "logs-*",
+        "-logs-squid-*",
+        "-logs-dns-*",
+        "-logs-other-*",
+        ".kibana*",
+        ".alerts-security.alerts-default*"
+      ],
+      "include_global_state": true,
+      "ignore_unavailable": true
+    },
+    "retention": {
+      "expire_after": "35d",
+      "min_count": 2,
+      "max_count": 6
+    }
+  }
+}

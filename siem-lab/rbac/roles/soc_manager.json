@@ -1,0 +1,28 @@
+{
+  "aciklama": "SOC Yoneticisi -- metrik ve rapor okur, ham log okumaz.",
+  "elasticsearch": {
+    "cluster": [
+      "monitor"
+    ],
+    "indices": [
+      {
+        "names": [
+          ".alerts-security.alerts-default*",
+          ".internal.alerts-security.alerts-default-*"
+        ],
+        "privileges": [
+          "read",
+          "view_index_metadata"
+        ]
+      }
+    ]
+  },
+  "kibana": {
+    "siem": [
+      "read"
+    ],
+    "dashboard": [
+      "read"
+    ]
+  }
+}

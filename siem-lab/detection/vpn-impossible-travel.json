@@ -1,0 +1,84 @@
+{
+  "rule_id": "siem-lab-vpn-impossible-travel",
+  "name": "Suspicious Access - VPN Logins from Multiple Locations for One Account",
+  "description": "The same account established VPN sessions from more than one COUNTRY in a short window. Source geography comes from GeoIP enrichment, so two offices in the same country no longer trigger this. A person cannot be in two countries at once: either the account is shared, or someone else has the credentials.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-fortigate-*",
+    "logs-other-*"
+  ],
+  "query": "rule.name: *VPN* and not rule.name: (*reconnect* or *keepalive* or *down* or *lost* or *terminated* or *failure*)",
+  "threshold": {
+    "field": [
+      "user.name"
+    ],
+    "value": 2,
+    "cardinality": [
+      {
+        "field": "source.geo.country_iso_code",
+        "value": 2
+      }
+    ]
+  },
+  "interval": "5m",
+  "from": "now-1800s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": [
+    "lab",
+    "mitre:t1078.004",
+    "tactic:initial-access",
+    "kind:identity"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1078/004/",
+    "https://attack.mitre.org/techniques/T1621/"
+  ],
+  "false_positives": [
+    "A user switching networks -- office wifi to mobile hotspot, or a home connection that changed address. The source addresses will be geographically close.",
+    "A flapping VPN tunnel that reconnects from a slightly different address. The rule excludes reconnect, keepalive and teardown events for this reason; if new wording appears in the device logs, the exclusion list needs updating.",
+    "A shared or service account used by several administrators. Fix the account, do not disable the rule.",
+    "Corporate VPN split tunneling or a load balancer presenting different egress addresses."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "user.name",
+      "source.ip",
+      "source.geo.country_name",
+      "source.geo.city_name",
+      "source.as.organization.name",
+      "host.name",
+      "rule.name"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0001",
+        "name": "Initial Access",
+        "reference": "https://attack.mitre.org/tactics/TA0001/"
+      },
+      "technique": [
+        {
+          "id": "T1078",
+          "name": "Valid Accounts",
+          "reference": "https://attack.mitre.org/techniques/T1078/",
+          "subtechnique": [
+            {
+              "id": "T1078.004",
+              "name": "Cloud Accounts",
+              "reference": "https://attack.mitre.org/techniques/T1078/004/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nOne account, two places. Either the account is being shared, or somebody else has the password. The second case means an attacker is inside the network right now, using a legitimate account.\n\n## Triage steps\n\n**1. Where are the source addresses?**\nThe alert already carries the answer -- GeoIP enrichment fills the country, city and\nnetwork owner. You do not need to look anything up by hand:\n\n```\nFROM logs-security-*\n| WHERE user.name == \"<USERNAME>\" AND source.geo.country_iso_code IS NOT NULL\n| STATS oturum = COUNT(*), ilk = MIN(@timestamp), son = MAX(@timestamp)\n        BY source.ip, source.geo.country_name, source.geo.city_name,\n           source.as.organization.name\n| SORT ilk ASC\n```\n\n| Pattern | Meaning |\n|---|---|\n| Same city, different providers | Wifi to mobile. Usually benign. |\n| Different countries within an hour | **Impossible travel. Escalate.** |\n| One address is a hosting provider or VPN exit node | **Escalate.** Users do not connect from data centres. `source.as.organization.name` shows the owner -- a hosting company name here is a red flag. |\n\n**2. Which is the unusual one?**\n```\nuser.name: \"<USERNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE user.name == \"<USERNAME>\"\n| KEEP @timestamp, event.action, user.name, source.ip, host.name, rule.name\n| SORT @timestamp DESC\n| LIMIT 100\n```\nWiden to 30 days. One address will appear consistently -- that is the user. Anything new is the one to investigate.\n\n**3. Check for MFA failures.**\n```\nuser.name: \"<USERNAME>\" and event.outcome: \"failure\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE user.name == \"<USERNAME>\" AND event.outcome == \"failure\"\n| KEEP @timestamp, event.action, user.name, source.ip, host.name, rule.name\n| SORT @timestamp DESC\n| LIMIT 100\n```\nRepeated MFA prompts or failures around the alert time mean someone has the password and is trying to get past the second factor. **Escalate immediately.**\n\n**4. What did each session do?**\n```\nuser.name: \"<USERNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE user.name == \"<USERNAME>\"\n| KEEP @timestamp, event.action, user.name, source.ip, host.name, rule.name\n| SORT @timestamp DESC\n| LIMIT 100\n```\nCompare the two sessions. Internal scanning, access to systems the user never touches, or unusual data volume from the new address confirms it.\n\n**5. Contact the user.**\nIf reachable, ask directly: are you connected to the VPN right now, and from where? This resolves most of these alerts in one message. It also warns them if the answer is no.\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Different countries, or a hosting provider address | **Escalate to L2** |\n| MFA failures around the same time (step 3) | **Escalate to L2 immediately** |\n| Unusual activity from the new address (step 4) | **Escalate to L2** |\n| User confirms both sessions are theirs | Close as benign |\n| Shared administrative account | Close this alert, raise a ticket to split the account |\n\n## Escalate with\n- `user.name` and the account's normal working location\n- All distinct `source.ip` values with country and provider\n- Which address is new (step 2)\n- Any MFA failures and what each session accessed\n\n## Note\nA threshold rule sees two addresses in one window; it does not calculate travel time. Two addresses in the same city are usually benign and two on different continents are not -- step 1 is what makes that call, not the rule.",
+  "actions": []
+}

@@ -1,0 +1,22 @@
+# =============================================================================
+#  Logstash pipeline kaydi
+#  Yeni bir log kaynagi eklendiginde buraya yeni bir pipeline.id eklenir.
+# =============================================================================
+
+- pipeline.id: security
+  path.config: "/usr/share/logstash/pipeline/logstash.conf"
+  pipeline.workers: 2
+  pipeline.batch.size: 500
+  pipeline.batch.delay: 50
+
+  # --- Kalici kuyruk --------------------------------------------------------
+  # Logstash cokerse RAM'deki olaylar kaybolmasin diye diske yazilir.
+  # Kafka zaten tampon gorevi goruyor; bu ikinci savunma hattidir.
+  queue.type: persisted
+  queue.max_bytes: 1gb
+
+  # --- Dead Letter Queue ----------------------------------------------------
+  # Elasticsearch'in reddettigi (mapping hatasi vb.) olaylar buraya dusar,
+  # sessizce kaybolmaz.
+  dead_letter_queue.enable: true
+  dead_letter_queue.max_bytes: 256mb

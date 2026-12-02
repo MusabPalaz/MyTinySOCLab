@@ -1,0 +1,936 @@
+{
+  "lens": [
+    {
+      "id": "siem-lab-flow-p1",
+      "attributes": {
+        "title": "Toplam trafik (GB)",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS gb = ROUND((SUM(source.bytes) + SUM(destination.bytes)) / 1073741824.0, 3)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "gb",
+                      "fieldName": "gb",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "gb",
+            "subtitle": "giden + gelen"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS gb = ROUND((SUM(source.bytes) + SUM(destination.bytes)) / 1073741824.0, 3)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-flow-p2",
+      "attributes": {
+        "title": "Ortalama throughput (Mbps)",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS b = SUM(source.bytes) + SUM(destination.bytes) BY dk = BUCKET(@timestamp, 1 minute) | STATS mbps = ROUND(AVG(b) * 8 / 60000000.0, 3)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "mbps",
+                      "fieldName": "mbps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "mbps",
+            "subtitle": "trafik olan dakikalar"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS b = SUM(source.bytes) + SUM(destination.bytes) BY dk = BUCKET(@timestamp, 1 minute) | STATS mbps = ROUND(AVG(b) * 8 / 60000000.0, 3)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-flow-p3",
+      "attributes": {
+        "title": "Tepe throughput (Mbps)",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS b = SUM(source.bytes) + SUM(destination.bytes) BY dk = BUCKET(@timestamp, 1 minute) | STATS mbps = ROUND(MAX(b) * 8 / 60000000.0, 2)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "mbps",
+                      "fieldName": "mbps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "mbps",
+            "subtitle": "en yogun 1 dakika"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS b = SUM(source.bytes) + SUM(destination.bytes) BY dk = BUCKET(@timestamp, 1 minute) | STATS mbps = ROUND(MAX(b) * 8 / 60000000.0, 2)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-flow-p4",
+      "attributes": {
+        "title": "Akis kaydi",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS akis = COUNT(*)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "akis",
+                      "fieldName": "akis",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "akis",
+            "subtitle": "byte sayaci olan olay"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS akis = COUNT(*)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-flow-p5",
+      "attributes": {
+        "title": "Farkli konusma",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | EVAL konusma = CONCAT(TO_STRING(source.ip), \" -> \", TO_STRING(destination.ip)) | STATS konusma = COUNT_DISTINCT(konusma)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "konusma",
+                      "fieldName": "konusma",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "konusma",
+            "subtitle": "kaynak-hedef cifti"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | EVAL konusma = CONCAT(TO_STRING(source.ip), \" -> \", TO_STRING(destination.ip)) | STATS konusma = COUNT_DISTINCT(konusma)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-flow-p6",
+      "attributes": {
+        "title": "Ortalama akis (KB)",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | EVAL toplam = source.bytes + destination.bytes | STATS ort_kb = ROUND(AVG(toplam)/1024.0, 1)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "ort_kb",
+                      "fieldName": "ort_kb",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "ort_kb",
+            "subtitle": "akis basina veri"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | EVAL toplam = source.bytes + destination.bytes | STATS ort_kb = ROUND(AVG(toplam)/1024.0, 1)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-flow-p7",
+      "attributes": {
+        "title": "Farkli hedef port",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS port = COUNT_DISTINCT(destination.port)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "port",
+                      "fieldName": "port",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "port",
+            "subtitle": "servis cesitliligi"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS port = COUNT_DISTINCT(destination.port)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-flow-p8",
+      "attributes": {
+        "title": "Throughput zaman serisi (giden / gelen Mbps)",
+        "visualizationType": "lnsXY",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS giden = SUM(source.bytes), gelen = SUM(destination.bytes) BY dk = BUCKET(@timestamp, 1 minute) | STATS giden_mbps = ROUND(AVG(giden) * 8 / 60000000.0, 4), gelen_mbps = ROUND(AVG(gelen) * 8 / 60000000.0, 4) BY pencere = BUCKET(dk, 50, ?_tstart, ?_tend) | SORT pencere ASC"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "pencere",
+                      "fieldName": "pencere",
+                      "meta": {
+                        "type": "date"
+                      }
+                    },
+                    {
+                      "columnId": "giden_mbps",
+                      "fieldName": "giden_mbps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "gelen_mbps",
+                      "fieldName": "gelen_mbps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "legend": {
+              "isVisible": true,
+              "position": "right"
+            },
+            "preferredSeriesType": "line",
+            "valueLabels": "hide",
+            "layers": [
+              {
+                "layerId": "l1",
+                "layerType": "data",
+                "seriesType": "line",
+                "xAccessor": "pencere",
+                "accessors": [
+                  "giden_mbps",
+                  "gelen_mbps"
+                ]
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS giden = SUM(source.bytes), gelen = SUM(destination.bytes) BY dk = BUCKET(@timestamp, 1 minute) | STATS giden_mbps = ROUND(AVG(giden) * 8 / 60000000.0, 4), gelen_mbps = ROUND(AVG(gelen) * 8 / 60000000.0, 4) BY pencere = BUCKET(dk, 50, ?_tstart, ?_tend) | SORT pencere ASC"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-flow-p9",
+      "attributes": {
+        "title": "Protokol bazinda akis",
+        "visualizationType": "lnsXY",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | WHERE network.protocol IS NOT NULL | STATS akis = COUNT(*) BY pencere = BUCKET(@timestamp, 50, ?_tstart, ?_tend), network.protocol"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "pencere",
+                      "fieldName": "pencere",
+                      "meta": {
+                        "type": "date"
+                      }
+                    },
+                    {
+                      "columnId": "akis",
+                      "fieldName": "akis",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "network.protocol",
+                      "fieldName": "network.protocol",
+                      "meta": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "legend": {
+              "isVisible": true,
+              "position": "right"
+            },
+            "preferredSeriesType": "bar_stacked",
+            "valueLabels": "hide",
+            "layers": [
+              {
+                "layerId": "l1",
+                "layerType": "data",
+                "seriesType": "bar_stacked",
+                "xAccessor": "pencere",
+                "accessors": [
+                  "akis"
+                ],
+                "splitAccessor": "network.protocol"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | WHERE network.protocol IS NOT NULL | STATS akis = COUNT(*) BY pencere = BUCKET(@timestamp, 50, ?_tstart, ?_tend), network.protocol"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-flow-p10",
+      "attributes": {
+        "title": "TOP TALKER: en cok veri tasiyan akislar",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | WHERE destination.port IS NOT NULL | STATS akis = COUNT(*), giden_mb = ROUND(SUM(source.bytes)/1048576.0, 2), gelen_mb = ROUND(SUM(destination.bytes)/1048576.0, 2) BY source.ip, destination.ip, destination.port, network.protocol | SORT giden_mb DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "source.ip",
+                      "fieldName": "source.ip",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "destination.ip",
+                      "fieldName": "destination.ip",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "destination.port",
+                      "fieldName": "destination.port",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "network.protocol",
+                      "fieldName": "network.protocol",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "akis",
+                      "fieldName": "akis",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "giden_mb",
+                      "fieldName": "giden_mb",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "gelen_mb",
+                      "fieldName": "gelen_mb",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "source.ip"
+              },
+              {
+                "columnId": "destination.ip"
+              },
+              {
+                "columnId": "destination.port"
+              },
+              {
+                "columnId": "network.protocol"
+              },
+              {
+                "columnId": "akis"
+              },
+              {
+                "columnId": "giden_mb"
+              },
+              {
+                "columnId": "gelen_mb"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | WHERE destination.port IS NOT NULL | STATS akis = COUNT(*), giden_mb = ROUND(SUM(source.bytes)/1048576.0, 2), gelen_mb = ROUND(SUM(destination.bytes)/1048576.0, 2) BY source.ip, destination.ip, destination.port, network.protocol | SORT giden_mb DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-flow-p11",
+      "attributes": {
+        "title": "ASIMETRI: giden >> gelen",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS giden_mb = ROUND(SUM(source.bytes)/1048576.0, 2), gelen_mb = ROUND(SUM(destination.bytes)/1048576.0, 2), akis = COUNT(*) BY source.ip | EVAL oran = ROUND(giden_mb / (gelen_mb + 0.01), 1) | WHERE giden_mb > 1 | SORT oran DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "source.ip",
+                      "fieldName": "source.ip",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "giden_mb",
+                      "fieldName": "giden_mb",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "gelen_mb",
+                      "fieldName": "gelen_mb",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "oran",
+                      "fieldName": "oran",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "akis",
+                      "fieldName": "akis",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "source.ip"
+              },
+              {
+                "columnId": "giden_mb"
+              },
+              {
+                "columnId": "gelen_mb"
+              },
+              {
+                "columnId": "oran"
+              },
+              {
+                "columnId": "akis"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | STATS giden_mb = ROUND(SUM(source.bytes)/1048576.0, 2), gelen_mb = ROUND(SUM(destination.bytes)/1048576.0, 2), akis = COUNT(*) BY source.ip | EVAL oran = ROUND(giden_mb / (gelen_mb + 0.01), 1) | WHERE giden_mb > 1 | SORT oran DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-flow-p12",
+      "attributes": {
+        "title": "Protokol dagilimi",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | WHERE network.protocol IS NOT NULL | STATS akis = COUNT(*), mb = ROUND((SUM(source.bytes)+SUM(destination.bytes))/1048576.0, 2), kaynak = COUNT_DISTINCT(source.ip) BY network.protocol | SORT akis DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "network.protocol",
+                      "fieldName": "network.protocol",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "akis",
+                      "fieldName": "akis",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "mb",
+                      "fieldName": "mb",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "kaynak",
+                      "fieldName": "kaynak",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "network.protocol"
+              },
+              {
+                "columnId": "akis"
+              },
+              {
+                "columnId": "mb"
+              },
+              {
+                "columnId": "kaynak"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | WHERE network.protocol IS NOT NULL | STATS akis = COUNT(*), mb = ROUND((SUM(source.bytes)+SUM(destination.bytes))/1048576.0, 2), kaynak = COUNT_DISTINCT(source.ip) BY network.protocol | SORT akis DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-flow-p13",
+      "attributes": {
+        "title": "Hedef port dagilimi",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | WHERE destination.port IS NOT NULL | STATS akis = COUNT(*), mb = ROUND((SUM(source.bytes)+SUM(destination.bytes))/1048576.0, 2), kaynak = COUNT_DISTINCT(source.ip) BY destination.port | SORT akis DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "destination.port",
+                      "fieldName": "destination.port",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "akis",
+                      "fieldName": "akis",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "mb",
+                      "fieldName": "mb",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "kaynak",
+                      "fieldName": "kaynak",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "destination.port"
+              },
+              {
+                "columnId": "akis"
+              },
+              {
+                "columnId": "mb"
+              },
+              {
+                "columnId": "kaynak"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | WHERE source.bytes IS NOT NULL OR destination.bytes IS NOT NULL | WHERE destination.port IS NOT NULL | STATS akis = COUNT(*), mb = ROUND((SUM(source.bytes)+SUM(destination.bytes))/1048576.0, 2), kaynak = COUNT_DISTINCT(source.ip) BY destination.port | SORT akis DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    }
+  ],
+  "dashboard": {
+    "attributes": {
+      "title": "Ag Akisi - Flow",
+      "description": "Hacim ve throughput: ne kadar veri, hangi yonde, hangi protokolde, kim tasiyor.",
+      "panelsJSON": "[{\"type\": \"lens\", \"panelIndex\": \"p1\", \"gridData\": {\"x\": 0, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p1\"}, \"panelRefName\": \"panel_p1\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Toplam trafik (GB)\"}, {\"type\": \"lens\", \"panelIndex\": \"p2\", \"gridData\": {\"x\": 12, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p2\"}, \"panelRefName\": \"panel_p2\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Ortalama throughput (Mbps)\"}, {\"type\": \"lens\", \"panelIndex\": \"p3\", \"gridData\": {\"x\": 24, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p3\"}, \"panelRefName\": \"panel_p3\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Tepe throughput (Mbps)\"}, {\"type\": \"lens\", \"panelIndex\": \"p4\", \"gridData\": {\"x\": 36, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p4\"}, \"panelRefName\": \"panel_p4\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Akis kaydi\"}, {\"type\": \"lens\", \"panelIndex\": \"p5\", \"gridData\": {\"x\": 0, \"y\": 8, \"w\": 16, \"h\": 7, \"i\": \"p5\"}, \"panelRefName\": \"panel_p5\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Farkli konusma\"}, {\"type\": \"lens\", \"panelIndex\": \"p6\", \"gridData\": {\"x\": 16, \"y\": 8, \"w\": 16, \"h\": 7, \"i\": \"p6\"}, \"panelRefName\": \"panel_p6\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Ortalama akis (KB)\"}, {\"type\": \"lens\", \"panelIndex\": \"p7\", \"gridData\": {\"x\": 32, \"y\": 8, \"w\": 16, \"h\": 7, \"i\": \"p7\"}, \"panelRefName\": \"panel_p7\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Farkli hedef port\"}, {\"type\": \"lens\", \"panelIndex\": \"p8\", \"gridData\": {\"x\": 0, \"y\": 15, \"w\": 48, \"h\": 14, \"i\": \"p8\"}, \"panelRefName\": \"panel_p8\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Throughput zaman serisi (giden / gelen Mbps)\"}, {\"type\": \"lens\", \"panelIndex\": \"p9\", \"gridData\": {\"x\": 0, \"y\": 29, \"w\": 48, \"h\": 13, \"i\": \"p9\"}, \"panelRefName\": \"panel_p9\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Protokol bazinda akis\"}, {\"type\": \"lens\", \"panelIndex\": \"p10\", \"gridData\": {\"x\": 0, \"y\": 42, \"w\": 28, \"h\": 16, \"i\": \"p10\"}, \"panelRefName\": \"panel_p10\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"TOP TALKER: en cok veri tasiyan akislar\"}, {\"type\": \"lens\", \"panelIndex\": \"p11\", \"gridData\": {\"x\": 28, \"y\": 42, \"w\": 20, \"h\": 16, \"i\": \"p11\"}, \"panelRefName\": \"panel_p11\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"ASIMETRI: giden >> gelen\"}, {\"type\": \"lens\", \"panelIndex\": \"p12\", \"gridData\": {\"x\": 0, \"y\": 58, \"w\": 24, \"h\": 14, \"i\": \"p12\"}, \"panelRefName\": \"panel_p12\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Protokol dagilimi\"}, {\"type\": \"lens\", \"panelIndex\": \"p13\", \"gridData\": {\"x\": 24, \"y\": 58, \"w\": 24, \"h\": 14, \"i\": \"p13\"}, \"panelRefName\": \"panel_p13\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Hedef port dagilimi\"}]",
+      "optionsJSON": "{\"useMargins\": true, \"hidePanelTitles\": false}",
+      "timeRestore": false,
+      "version": 1,
+      "kibanaSavedObjectMeta": {
+        "searchSourceJSON": "{\"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+      }
+    },
+    "references": [
+      {
+        "name": "panel_p1",
+        "type": "lens",
+        "id": "siem-lab-flow-p1"
+      },
+      {
+        "name": "panel_p2",
+        "type": "lens",
+        "id": "siem-lab-flow-p2"
+      },
+      {
+        "name": "panel_p3",
+        "type": "lens",
+        "id": "siem-lab-flow-p3"
+      },
+      {
+        "name": "panel_p4",
+        "type": "lens",
+        "id": "siem-lab-flow-p4"
+      },
+      {
+        "name": "panel_p5",
+        "type": "lens",
+        "id": "siem-lab-flow-p5"
+      },
+      {
+        "name": "panel_p6",
+        "type": "lens",
+        "id": "siem-lab-flow-p6"
+      },
+      {
+        "name": "panel_p7",
+        "type": "lens",
+        "id": "siem-lab-flow-p7"
+      },
+      {
+        "name": "panel_p8",
+        "type": "lens",
+        "id": "siem-lab-flow-p8"
+      },
+      {
+        "name": "panel_p9",
+        "type": "lens",
+        "id": "siem-lab-flow-p9"
+      },
+      {
+        "name": "panel_p10",
+        "type": "lens",
+        "id": "siem-lab-flow-p10"
+      },
+      {
+        "name": "panel_p11",
+        "type": "lens",
+        "id": "siem-lab-flow-p11"
+      },
+      {
+        "name": "panel_p12",
+        "type": "lens",
+        "id": "siem-lab-flow-p12"
+      },
+      {
+        "name": "panel_p13",
+        "type": "lens",
+        "id": "siem-lab-flow-p13"
+      }
+    ]
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "aciklama": "L3 Tespit Muhendisi -- kural yazar ve devreye alir, dashboard kurar.",
+  "elasticsearch": {
+    "cluster": [
+      "monitor",
+      "read_ilm"
+    ],
+    "indices": [
+      {
+        "names": [
+          "logs-winevent-*",
+          "logs-syslog-*",
+          "logs-fortigate-*",
+          "logs-dns-*",
+          "logs-other-*",
+          "logs-squid-*"
+        ],
+        "privileges": [
+          "read",
+          "view_index_metadata"
+        ]
+      },
+      {
+        "names": [
+          ".alerts-security.alerts-default*",
+          ".internal.alerts-security.alerts-default-*",
+          ".siem-signals-*",
+          ".lists-*",
+          ".items-*"
+        ],
+        "privileges": [
+          "read",
+          "view_index_metadata",
+          "write"
+        ]
+      }
+    ]
+  },
+  "kibana": {
+    "siem": [
+      "all"
+    ],
+    "securitySolutionCasesV2": [
+      "all"
+    ],
+    "dashboard": [
+      "all"
+    ],
+    "discover": [
+      "all"
+    ],
+    "visualize": [
+      "all"
+    ],
+    "maps": [
+      "all"
+    ],
+    "dev_tools": [
+      "all"
+    ],
+    "indexPatterns": [
+      "all"
+    ],
+    "stackAlerts": [
+      "all"
+    ]
+  }
+}

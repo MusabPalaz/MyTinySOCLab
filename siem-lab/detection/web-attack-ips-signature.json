@@ -1,0 +1,74 @@
+{
+  "rule_id": "siem-lab-web-attack-ips-signature",
+  "name": "Web Application Attack - Repeated IPS Signature Matches",
+  "description": "A single source triggered multiple web application attack signatures against published services: injection, cross-site scripting, path traversal or similar. Repeated distinct signatures from one source indicate a deliberate attempt to find an exploitable flaw rather than an accidental match.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-fortigate-*",
+    "logs-waf-*",
+    "logs-other-*"
+  ],
+  "query": "event.kind: \"alert\" and event.category: \"intrusion_detection\" and rule.name: (*SQL* or *Injection* or *XSS* or *Traversal* or *RCE* or *Command* or *SSRF* or *Deserialization* or *Upload* or *LFI* or *RFI*)",
+  "threshold": {
+    "field": [
+      "source.ip"
+    ],
+    "value": 10,
+    "cardinality": [
+      {
+        "field": "rule.name",
+        "value": 3
+      }
+    ]
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "medium",
+  "risk_score": 47,
+  "tags": [
+    "lab",
+    "mitre:t1190",
+    "tactic:initial-access",
+    "kind:web"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1190/",
+    "https://owasp.org/www-project-top-ten/"
+  ],
+  "false_positives": [
+    "An authorised web application penetration test or DAST scan. Confirm the source address and the engagement window.",
+    "Security researchers and bug bounty participants, if the organisation runs a programme.",
+    "An application that legitimately posts content resembling SQL or script fragments, such as a code snippet or ticketing tool."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "source.ip",
+      "destination.ip",
+      "rule.name",
+      "url.original"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0001",
+        "name": "Initial Access",
+        "reference": "https://attack.mitre.org/tactics/TA0001/"
+      },
+      "technique": [
+        {
+          "id": "T1190",
+          "name": "Exploit Public-Facing Application",
+          "reference": "https://attack.mitre.org/techniques/T1190/"
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nSomeone is throwing attack payloads at a web service and the IPS is matching them. Internet-facing applications receive this constantly. What matters is not that it happened, but whether any of it worked.\n\n## Triage steps\n\n**1. Did anything get through?** Do this first.\nCheck the action taken on the events. If the IPS blocked everything, priority is low. If any request was allowed rather than blocked, priority rises immediately.\n\nThen check the application's own responses:\n```\ndestination.ip: \"<TARGET_IP>\" and http.response.status_code >= 500\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE destination.ip == \"<TARGET_IP>\" AND http.response.status_code >= 500\n| KEEP @timestamp, event.action, source.ip, destination.ip, rule.name, url.original\n| SORT @timestamp DESC\n| LIMIT 100\n```\nA 500 error means the payload reached the application and broke something. That is a working injection point.\n\n**2. What was targeted?**\n`destination.ip` and the URL. Identify the application and whether it is genuinely internet-facing. An internal application being attacked means the attacker is already inside.\n\n**3. Which signatures fired?**\nMany different signature names means automated scanning. A small number repeated with variations means someone is hand-tuning a payload against one endpoint -- that is more serious.\n\n**4. Where is the source?**\n`source.ip`. External addresses scanning the internet are background noise. An **internal** source attacking your own application is an incident: that host is compromised.\n\n**5. Did the source do anything else?**\n```\nsource.ip: \"<SOURCE_IP>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE source.ip == \"<SOURCE_IP>\"\n| KEEP @timestamp, event.action, source.ip, destination.ip, rule.name, url.original\n| SORT @timestamp DESC\n| LIMIT 100\n```\nLook for successful connections, authentication attempts, or activity against other services.\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Application returned 500 errors to the payloads (step 1) | **Escalate to L2 and notify the application owner** |\n| Source is internal (step 4) | **Escalate to L2** -- compromised host |\n| Any request allowed rather than blocked | **Escalate to L2** |\n| Same source active against other services (step 5) | **Escalate to L2** |\n| All blocked, external source, broad automated scanning | Close as internet background noise |\n| Matches an authorised test window and source | Close, note the engagement reference |\n\n## Escalate with\n- `source.ip`, whether internal or external, and its geolocation\n- Target application and owner\n- The list of signatures that fired and how many distinct ones\n- Whether anything was allowed, and any 500-level responses",
+  "actions": []
+}

@@ -1,0 +1,39 @@
+{
+  "name": "SIEM Lab - Possible Brute Force (10 failed logins / 5 min / user)",
+  "rule_type_id": ".es-query",
+  "consumer": "stackAlerts",
+  "enabled": true,
+  "schedule": {
+    "interval": "1m"
+  },
+  "tags": [
+    "siem-lab",
+    "authentication",
+    "brute-force",
+    "T1110"
+  ],
+  "actions": [],
+  "params": {
+    "searchType": "esQuery",
+    "index": [
+      "logs-winevent-*",
+      "logs-syslog-*",
+      "logs-keycloak-*",
+      "logs-other-*"
+    ],
+    "timeField": "@timestamp",
+    "timeWindowSize": 5,
+    "timeWindowUnit": "m",
+    "threshold": [
+      10
+    ],
+    "thresholdComparator": ">=",
+    "size": 100,
+    "aggType": "count",
+    "groupBy": "top",
+    "termField": "user.name",
+    "termSize": 20,
+    "excludeHitsFromPreviousRun": false,
+    "esQuery": "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"event.category\":\"authentication\"}},{\"term\":{\"event.outcome\":\"failure\"}}]}}}"
+  }
+}

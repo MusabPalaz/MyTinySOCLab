@@ -1,0 +1,60 @@
+{
+  "aciklama": "SIEM Yoneticisi -- kume, sablon, saklama, boru hatti, yetki.",
+  "elasticsearch": {
+    "cluster": [
+      "monitor",
+      "manage_ilm",
+      "read_ilm",
+      "manage_index_templates",
+      "manage_pipeline",
+      "manage_security",
+      "manage_data_stream_global_retention"
+    ],
+    "indices": [
+      {
+        "names": [
+          "logs-*",
+          ".alerts-security.alerts-default*"
+        ],
+        "privileges": [
+          "all"
+        ]
+      }
+    ]
+  },
+  "kibana": {
+    "siem": [
+      "all"
+    ],
+    "dashboard": [
+      "all"
+    ],
+    "discover": [
+      "all"
+    ],
+    "visualize": [
+      "all"
+    ],
+    "maps": [
+      "all"
+    ],
+    "dev_tools": [
+      "all"
+    ],
+    "indexPatterns": [
+      "all"
+    ],
+    "savedObjectsManagement": [
+      "all"
+    ],
+    "advancedSettings": [
+      "all"
+    ],
+    "actions": [
+      "all"
+    ],
+    "stackAlerts": [
+      "all"
+    ]
+  }
+}

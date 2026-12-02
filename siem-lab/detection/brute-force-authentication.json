@@ -1,0 +1,76 @@
+{
+  "rule_id": "siem-lab-brute-force-authentication",
+  "name": "Possible Brute Force - Repeated Authentication Failures per Account",
+  "description": "A single user account received a high number of failed authentication attempts in a short window. This is consistent with password guessing against a known account.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-winevent-*",
+    "logs-syslog-*",
+    "logs-keycloak-*",
+    "logs-other-*"
+  ],
+  "query": "event.category: \"authentication\" and event.outcome: \"failure\"",
+  "threshold": {
+    "field": [
+      "user.name"
+    ],
+    "value": 10,
+    "cardinality": []
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "medium",
+  "risk_score": 47,
+  "tags": [
+    "lab",
+    "mitre:t1110.001",
+    "tactic:credential-access",
+    "kind:threshold"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1110/001/"
+  ],
+  "false_positives": [
+    "A user changed their password and cached sessions on other devices (mail client, paired phone, mapped drives) keep retrying the old one.",
+    "A service account password was rotated but a dependent service was not updated, so it fails on every retry.",
+    "An expired certificate or token causing an automated client to retry in a loop."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "user.name",
+      "source.ip",
+      "host.name",
+      "event.outcome"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0006",
+        "name": "Credential Access",
+        "reference": "https://attack.mitre.org/tactics/TA0006/"
+      },
+      "technique": [
+        {
+          "id": "T1110",
+          "name": "Brute Force",
+          "reference": "https://attack.mitre.org/techniques/T1110/",
+          "subtechnique": [
+            {
+              "id": "T1110.001",
+              "name": "Password Guessing",
+              "reference": "https://attack.mitre.org/techniques/T1110/001/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nSomething tried to log in as one account many times and failed. Failures alone are noise. What matters is whether one of the attempts eventually worked.\n\n## Triage steps\n\n**1. Did any attempt succeed?** Do this first, before anything else.\n```\nuser.name: \"<USERNAME>\" and event.category: \"authentication\" and event.outcome: \"success\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE user.name == \"<USERNAME>\" AND event.category == \"authentication\" AND event.outcome == \"success\"\n| KEEP @timestamp, event.action, user.name, source.ip, host.name, event.outcome\n| SORT @timestamp DESC\n| LIMIT 100\n```\nSet the time range from the alert time to now.\n- **A success after the failures: escalate to L2 immediately.** Treat the account as compromised.\n- **No success**: continue triage at normal priority.\n\n**2. Where did the attempts come from?**\nOpen the alert and check `source.ip`.\n- **One source IP**: usually a stuck client -- a phone, mail client or service with an old password.\n- **Many source IPs for one account**: this is a deliberate attack. Escalate.\n- **External source IP**: raises priority regardless of count.\n\n**3. What kind of account is it?**\n- Service account: check whether a password rotation happened recently. That explains most of these.\n- Administrator or privileged account: raise the priority even if nothing succeeded.\n- Standard user: check step 4.\n\n**4. Does the user know?**\nIf the source is an internal workstation belonging to the account owner, contact them. \"I changed my password yesterday and my phone keeps asking\" resolves the alert.\n\n**5. Decide.**\n\n| Finding | Action |\n|---|---|\n| A successful logon after the failures | **Escalate to L2 immediately** |\n| Attempts from multiple source IPs | **Escalate to L2** |\n| Privileged or administrator account targeted | **Escalate to L2** |\n| External source IP | Escalate to L2 |\n| Single internal source, user confirms a password change | Close as benign |\n| Service account, password rotation confirmed with the owning team | Close, raise a ticket to fix the stale credential |\n\n## When escalating, include\n- `user.name` and what the account is used for\n- All distinct `source.ip` values and whether they are internal or external\n- The number of failures and the time span\n- Whether a successful logon followed (step 1), and when\n\n## Related pattern to watch for\nThis rule counts failures per account. The opposite attack -- password spraying -- tries one common password against many accounts, so no single account reaches the threshold and this rule stays silent. If you see many accounts each failing two or three times from the same source IP, report it even though no alert fired.",
+  "actions": []
+}

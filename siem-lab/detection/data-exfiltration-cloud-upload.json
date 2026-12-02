@@ -1,0 +1,76 @@
+{
+  "rule_id": "siem-lab-data-exfiltration-cloud-upload",
+  "name": "Exfiltration - Large Upload to File Sharing Service",
+  "description": "A host sent a significant volume of data to a public file sharing or anonymous upload service. These services are the standard exfiltration channel because the traffic looks like ordinary HTTPS and needs no attacker infrastructure.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-squid-*",
+    "logs-dns-*",
+    "logs-fortigate-*",
+    "logs-other-*"
+  ],
+  "query": "(url.domain: (*mega.nz* or *transfer.sh* or *anonfiles* or *gofile* or *sendspace* or *wetransfer* or *file.io* or *dropmefiles* or *pastebin*) or dns.question.name: (*mega.nz* or *transfer.sh* or *anonfiles* or *gofile* or *file.io*)) and source.bytes > 1000000",
+  "threshold": {
+    "field": [
+      "source.ip"
+    ],
+    "value": 1,
+    "cardinality": []
+  },
+  "interval": "5m",
+  "from": "now-900s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": [
+    "lab",
+    "mitre:t1567.002",
+    "tactic:exfiltration",
+    "kind:dlp"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1567/002/",
+    "https://attack.mitre.org/techniques/T1048/"
+  ],
+  "false_positives": [
+    "A user sending a large file to an external partner because the corporate file transfer route is inconvenient. Common, and still a policy issue worth raising.",
+    "Marketing or design teams routinely sharing large assets via WeTransfer. If this is sanctioned, exclude the specific service rather than the whole rule."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "source.ip",
+      "user.name",
+      "url.domain",
+      "source.bytes"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0010",
+        "name": "Exfiltration",
+        "reference": "https://attack.mitre.org/tactics/TA0010/"
+      },
+      "technique": [
+        {
+          "id": "T1567",
+          "name": "Exfiltration Over Web Service",
+          "reference": "https://attack.mitre.org/techniques/T1567/",
+          "subtechnique": [
+            {
+              "id": "T1567.002",
+              "name": "Exfiltration to Cloud Storage",
+              "reference": "https://attack.mitre.org/techniques/T1567/002/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nData left the organisation through a channel nobody controls. Whether it was an attacker or an employee taking a shortcut, the data is now on a third-party service.\n\n**The upload has already happened. Your job is to determine what left and whether it was a person or a process.**\n\n## Triage steps\n\n**1. How much and where?**\n`source.bytes` and `url.domain` in the alert. Note both -- L2 and any legal or privacy review will need them.\n\n**2. What was collected beforehand?** This tells you what was in the upload.\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, source.ip, user.name, url.domain, source.bytes\n| SORT @timestamp DESC\n| LIMIT 100\n```\nSet the range to the four hours before the alert. Look for:\n- an archive being created (`.7z`, `.zip`, `.rar` in a command line)\n- a burst of file access events (event code 4663)\n- access to a file server or database\n\n**3. Was this a person or a process?**\n`process.executable` on the events around the upload:\n- A browser: consistent with a user uploading manually.\n- `curl`, `powershell`, or an unknown binary: **automated. Escalate.**\n\n**4. Check the account and the timing.**\nIs `user.name` someone who works with large files? Did this happen during working hours? An upload at 03:00 from a finance workstation is not a shortcut.\n\n**5. Look for other signs of compromise on the host.**\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, source.ip, user.name, url.domain, source.bytes\n| SORT @timestamp DESC\n| LIMIT 100\n```\nCheck the Alerts view for the last 7 days. Exfiltration is the last stage of an intrusion, not the first.\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Automated upload, not a browser (step 3) | **Escalate to L2** |\n| Archive created or bulk file access beforehand (step 2) | **Escalate to L2** |\n| Other alerts on the host (step 5) | **Escalate to L2** |\n| Outside working hours, or an account with no reason to do this | **Escalate to L2** |\n| Browser upload, working hours, user confirms a business reason | Close as policy violation. Notify the user's manager and the data owner. |\n\n## Escalate with\n- `source.ip`, resolved hostname and `user.name`\n- Destination service and total bytes\n- What was collected beforehand (step 2), including the archive name if found\n- Whether the upload was browser-driven or automated\n\n## Note\nEven when this closes as a policy violation, record what was uploaded. If the same account appears in a later incident, that record is the difference between a guess and a timeline.",
+  "actions": []
+}

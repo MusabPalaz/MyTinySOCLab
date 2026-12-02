@@ -1,0 +1,7 @@
+# Python
+__pycache__/
+*.pyc
+
+# Isletim sistemi
+.DS_Store
+Thumbs.db

@@ -1,0 +1,76 @@
+{
+  "rule_id": "siem-lab-anti-forensics-cleanup",
+  "name": "Anti-Forensics - File Deletion or ARP Cache Flush via Command Line",
+  "description": "A command consistent with covering tracks was executed on an endpoint: deleting files from the command line, or manually clearing the ARP cache. On its own this is common administrative activity. Next to another alert on the same host, it is a strong indicator that the earlier activity was deliberate.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-winevent-*",
+    "logs-syslog-*",
+    "logs-other-*"
+  ],
+  "query": "process.executable: *arp.exe or (process.executable: (*cmd.exe or *powershell.exe) and process.command_line: (*del* or *Remove-Item* or *erase*))",
+  "threshold": {
+    "field": [
+      "host.name"
+    ],
+    "value": 1,
+    "cardinality": []
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": [
+    "lab",
+    "mitre:t1070.004",
+    "tactic:defense-evasion",
+    "kind:anti-forensics"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1070/004/",
+    "https://attack.mitre.org/techniques/T1070/"
+  ],
+  "false_positives": [
+    "Maintenance scripts that clear temporary files or rotate logs. Add the known script paths or parent processes to exceptions.",
+    "Software installers and uninstallers delete files as part of normal operation.",
+    "arp.exe -a only lists the cache and is harmless; only -d clears it. This rule does not separate the two."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "host.name",
+      "user.name",
+      "process.command_line",
+      "process.parent.executable"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0005",
+        "name": "Defense Evasion",
+        "reference": "https://attack.mitre.org/tactics/TA0005/"
+      },
+      "technique": [
+        {
+          "id": "T1070",
+          "name": "Indicator Removal",
+          "reference": "https://attack.mitre.org/techniques/T1070/",
+          "subtechnique": [
+            {
+              "id": "T1070.004",
+              "name": "File Deletion",
+              "reference": "https://attack.mitre.org/techniques/T1070/004/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nSomething was deleted from a command line, or the ARP cache was cleared by hand. Both are normal on their own. What makes them interesting is what else happened on the same host around the same time.\n\n**Do not triage this alert in isolation. Always check for other alerts on the same host first.**\n\n## Triage steps\n\n**1. Check for other alerts on this host.** This is the most important step.\nIn Alerts, filter on the host from this alert and widen the time range to the last 24 hours:\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, host.name, user.name, process.command_line, process.parent.executable\n| SORT @timestamp DESC\n| LIMIT 100\n```\nIf there is another alert -- MITM tool, ARP spoofing, malware, suspicious logon -- **escalate to L2 immediately** and stop here. This alert has just confirmed that alert.\n\n**2. If there are no other alerts, read the command.**\nLook at `process.command_line`. What exactly was deleted?\n- A path under Temp, a build folder or a log rotation directory: likely routine\n- A path under ProgramData, AppData, or a tool output folder: suspicious\n- A wildcard delete across a directory: suspicious\n\n**3. Check the parent process.**\n`process.parent.executable` tells you what launched it:\n- A scheduler, installer or deployment agent: likely routine\n- An interactive shell or Office application: suspicious\n\n**4. Check the user.**\nIs `user.name` an administrator or service account performing expected maintenance, or a standard user who has no reason to delete files from a command line?\n\n**5. Decide.**\n\n| Finding | Action |\n|---|---|\n| Another alert on the same host in the last 24h | **Escalate to L2** |\n| Deleted path belongs to a tool or unusual directory | Escalate to L2 |\n| Parent is an interactive shell launched by a standard user | Escalate to L2 |\n| Known maintenance script, known path, service account | Close as benign, request an exception |\n\n## When escalating, include\n- Full `process.command_line` and the deleted path\n- `host.name`, `user.name`, `process.parent.executable`\n- The other alerts found in step 1, with their times\n\n## Tuning note\nIf this rule is too noisy, ask for exceptions on specific maintenance scripts or parent processes. Do not ask for the threshold to be raised -- a real attacker runs the command once.",
+  "actions": []
+}

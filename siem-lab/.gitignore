@@ -1,0 +1,45 @@
+# =============================================================================
+#  Kural: KAYNAK versiyonlanir, URETILEN versiyonlanmaz.
+#  Bir dosyayi tek komutla geri uretebiliyorsan depoya girmemeli.
+# =============================================================================
+
+# --- Gizli bilgiler ---------------------------------------------------------
+# Parolalar, API anahtarlari, client secret'lar. Sablonu .env.example'da;
+# gercek degerler asla depoya girmez.
+.env
+
+# --- Calisma zamani ciktilari -----------------------------------------------
+# var/ = "kaynak degil, calisirken olusan". state/ checkpoint'leri, log/
+# calisma kayitlarini tutar. Checkpoint'i versiyonlamak, baska bir makinede
+# klonlayan kisiye BASKASININ ilerleme noktasini verir -- olaylar atlanir.
+var/
+*.log
+
+# --- Uretilmis veri (24 MB) -------------------------------------------------
+# Log ureteci bunlari yeniden yaratir. Depoya koymak, klonlayan herkese
+# 24 MB sentetik log indirtir ve her uretimde dev bir diff cikarir.
+daily-logs/
+attack-logs/
+data/
+all_logs.csv
+all_logs_shifted_*.jsonl
+
+# --- Python ------------------------------------------------------------------
+__pycache__/
+*.pyc
+
+# =============================================================================
+#  BILEREK IZLENENLER -- bunlar uretilmis gorunur ama KAYNAKTIR
+#
+#  dashboards/*.json         build-dashboards.py'nin ciktisi ama panel
+#                            tanimlarinin tek okunabilir hali; incelemede
+#                            diff'i anlamli.
+#  dashboards/exported/      Kibana'dan disa aktarim; baska bir kuruluma
+#                            tek komutla yuklenir.
+#  elasticsearch/config/slm/ SLM politikalari kod olarak; --enable/--disable
+#                            bu dosyalari degistirir.
+#  detection/*.json          tespit kurallari.
+#  rbac/roles/*.json         roller.
+#  waf/payloads.csv          WAF kapsam olcumunun girdisi; sonuc ancak ayni
+#                            korpusla tekrarlanabilir.
+# =============================================================================

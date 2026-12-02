@@ -1,0 +1,80 @@
+{
+  "rule_id": "siem-lab-mitm-tool-execution",
+  "name": "MITM Tool Execution - arpspoof, ettercap, bettercap",
+  "description": "A known adversary-in-the-middle tool was launched on an endpoint, or its output file was accessed. These tools intercept and modify network traffic between other machines. They have no legitimate business use.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-winevent-*",
+    "logs-syslog-*",
+    "logs-other-*"
+  ],
+  "query": "process.command_line: (*arpspoof* or *ettercap* or *bettercap* or *cain* or *responder*) or process.executable: (*arpspoof* or *ettercap* or *bettercap*)",
+  "threshold": {
+    "field": [
+      "host.name"
+    ],
+    "value": 1,
+    "cardinality": []
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": [
+    "lab",
+    "mitre:t1557.002",
+    "tactic:credential-access",
+    "kind:tool-detection"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1557/002/",
+    "https://attack.mitre.org/techniques/T1040/"
+  ],
+  "false_positives": [
+    "An authorised penetration test. Verify the engagement scope, dates and the tester's host before closing.",
+    "A security team training or lab machine. Add those specific hosts to the rule exceptions rather than weakening the rule."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "host.name",
+      "user.name",
+      "process.executable",
+      "process.command_line"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0006",
+        "name": "Credential Access",
+        "reference": "https://attack.mitre.org/tactics/TA0006/"
+      },
+      "technique": [
+        {
+          "id": "T1557",
+          "name": "Adversary-in-the-Middle",
+          "reference": "https://attack.mitre.org/techniques/T1557/",
+          "subtechnique": [
+            {
+              "id": "T1557.002",
+              "name": "ARP Cache Poisoning",
+              "reference": "https://attack.mitre.org/techniques/T1557/002/"
+            }
+          ]
+        },
+        {
+          "id": "T1040",
+          "name": "Network Sniffing",
+          "reference": "https://attack.mitre.org/techniques/T1040/"
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nSomeone ran a traffic interception tool on a company machine. Unlike most alerts, this one does not need volume or correlation to be meaningful -- a single execution is enough to investigate.\n\n## Triage steps\n\n**1. Read the command line.**\nOpen the alert and look at `process.command_line`. The arguments tell you the target:\n```\narpspoof -i eth0 -t 10.0.20.120 10.0.0.1\n                    ^^^^^^^^^^^^ victim   ^^^^^^^^ gateway\n```\nWrite down the victim IP. You will need it in step 3.\n\n**2. Identify who ran it.**\n`user.name` and `host.name` are in the alert. Check the inventory: is this person in IT or security? Is this machine a known test system?\n\n**3. Confirm the attack actually ran on the network.**\n```\nsource.ip: \"<HOST_IP>\" and event.category: \"intrusion_detection\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE source.ip == \"<HOST_IP>\" AND event.category == \"intrusion_detection\"\n| KEEP @timestamp, event.action, host.name, user.name, process.executable, process.command_line\n| SORT @timestamp DESC\n| LIMIT 100\n```\nARP anomaly signatures from the same host confirm the tool was not just launched but used.\n\n**4. Look for what came after.**\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, host.name, user.name, process.executable, process.command_line\n| SORT @timestamp DESC\n| LIMIT 100\n```\nSet the time range to the alert time plus one hour. Look for:\n- new files created (captured credentials)\n- files deleted (covering tracks)\n- logons to other systems using credentials that may have been captured\n\n**5. Decide.**\n\n| Finding | Action |\n|---|---|\n| No approved penetration test covering this host and date | **Escalate to L2 now.** Treat as active intrusion. |\n| Approved test, host and tester match the engagement | Close as authorised activity, note the ticket number |\n| Unsure whether a test is running | Escalate. Do not close on assumption. |\n\n## When escalating, include\n- Full `process.command_line`\n- `host.name`, `user.name`, and the host's IP\n- The victim IP extracted in step 1\n- Whether ARP anomalies were seen (step 3)\n- Anything found in step 4\n\n## Containment note\nIf L2 confirms this is malicious, credentials used on the victim host during the window should be treated as compromised and reset.",
+  "actions": []
+}

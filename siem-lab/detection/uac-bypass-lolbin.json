@@ -1,0 +1,73 @@
+{
+  "rule_id": "siem-lab-uac-bypass-lolbin",
+  "name": "Privilege Escalation - UAC Bypass via Auto-Elevating Binary",
+  "description": "A Windows binary that auto-elevates without prompting the user was executed. Attackers abuse these to run code with administrator rights while the user sees no consent prompt. Normal users have no reason to launch them directly.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-winevent-*",
+    "logs-other-*"
+  ],
+  "query": "process.executable: (*fodhelper.exe or *computerdefaults.exe or *sdclt.exe or *slui.exe or *eventvwr.exe or *wsreset.exe or *cmstp.exe)",
+  "threshold": {
+    "field": [
+      "host.name"
+    ],
+    "value": 1,
+    "cardinality": []
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": [
+    "lab",
+    "mitre:t1548.002",
+    "tactic:privilege-escalation",
+    "kind:lolbin"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1548/002/"
+  ],
+  "false_positives": [
+    "An administrator opening Event Viewer (eventvwr.exe) or Backup and Restore (sdclt.exe) from the Start menu. Check the parent process: explorer.exe is normal, a shell or script host is not.",
+    "wsreset.exe running as part of a Microsoft Store repair."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "host.name",
+      "user.name",
+      "process.executable",
+      "process.parent.executable"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0004",
+        "name": "Privilege Escalation",
+        "reference": "https://attack.mitre.org/tactics/TA0004/"
+      },
+      "technique": [
+        {
+          "id": "T1548",
+          "name": "Abuse Elevation Control Mechanism",
+          "reference": "https://attack.mitre.org/techniques/T1548/",
+          "subtechnique": [
+            {
+              "id": "T1548.002",
+              "name": "Bypass User Account Control",
+              "reference": "https://attack.mitre.org/techniques/T1548/002/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nThese binaries are signed by Microsoft and elevate silently. An attacker who already has code running as a standard user uses one of them to become administrator without the user ever seeing a prompt.\n\nThis alert on its own is not proof. The parent process is what decides it.\n\n## Triage steps\n\n**1. Check the parent process.** This is the whole triage.\n`process.parent.executable` in the alert:\n\n| Parent | Meaning |\n|---|---|\n| `explorer.exe` | The user clicked it. Usually benign. |\n| `cmd.exe`, `powershell.exe`, `wscript.exe`, `mshta.exe` | **Scripted. Escalate.** |\n| An Office application | **Escalate.** Macro-driven elevation. |\n| Something under Users, Temp, Public or ProgramData | **Escalate.** |\n\n**2. What ran next?**\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, host.name, user.name, process.executable, process.parent.executable\n| SORT @timestamp DESC\n| LIMIT 100\n```\nSet the range to the alert time plus 15 minutes. A UAC bypass is a means, not an end. Look for what it enabled: a service being created, security tooling disabled, credential access.\n\n**3. Is this user an administrator?**\nIf `user.name` is a standard user and something elevated on their machine, that is escalation regardless of intent.\n\n**4. Does the binary fit the host?**\n`fodhelper.exe` and `computerdefaults.exe` are almost never launched by a person. `eventvwr.exe` and `sdclt.exe` sometimes are.\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Parent is a shell, script host or Office app | **Escalate to L2** |\n| Suspicious activity within 15 minutes (step 2) | **Escalate to L2** |\n| fodhelper.exe or computerdefaults.exe with any parent | **Escalate to L2** |\n| eventvwr.exe or sdclt.exe launched from explorer.exe by an admin | Close as user activity |\n\n## Escalate with\n- `host.name`, `user.name`\n- `process.executable` and `process.parent.executable`\n- Everything found in step 2, with timestamps\n- Whether the user holds local administrator rights",
+  "actions": []
+}

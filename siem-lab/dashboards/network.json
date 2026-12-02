@@ -1,0 +1,889 @@
+{
+  "lens": [
+    {
+      "id": "siem-lab-network-p1",
+      "attributes": {
+        "title": "Ag olayi",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-dns-* | WHERE event.category == \"network\" | STATS olay = COUNT(*)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "olay",
+            "subtitle": ""
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-dns-* | WHERE event.category == \"network\" | STATS olay = COUNT(*)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-network-p2",
+      "attributes": {
+        "title": "Engellenen",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-dns-* | WHERE event.category == \"network\" AND event.outcome == \"failure\" | STATS olay = COUNT(*)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "olay",
+            "subtitle": "event.outcome: failure"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-dns-* | WHERE event.category == \"network\" AND event.outcome == \"failure\" | STATS olay = COUNT(*)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-network-p3",
+      "attributes": {
+        "title": "Giden veri (MB)",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | STATS mb = ROUND(SUM(source.bytes)/1048576.0, 1)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "mb",
+                      "fieldName": "mb",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "mb",
+            "subtitle": ""
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | STATS mb = ROUND(SUM(source.bytes)/1048576.0, 1)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-network-p4",
+      "attributes": {
+        "title": "Farkli hedef",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | STATS hedef = COUNT_DISTINCT(destination.ip)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "hedef",
+                      "fieldName": "hedef",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "hedef",
+            "subtitle": ""
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | STATS hedef = COUNT_DISTINCT(destination.ip)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-network-p5",
+      "attributes": {
+        "title": "Trafik zaman serisi (sonuc)",
+        "visualizationType": "lnsXY",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-dns-* | WHERE event.category == \"network\" | STATS olay = COUNT(*) BY pencere = BUCKET(@timestamp, 50, ?_tstart, ?_tend), event.outcome"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "pencere",
+                      "fieldName": "pencere",
+                      "meta": {
+                        "type": "date"
+                      }
+                    },
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "event.outcome",
+                      "fieldName": "event.outcome",
+                      "meta": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "legend": {
+              "isVisible": true,
+              "position": "right"
+            },
+            "preferredSeriesType": "bar_stacked",
+            "valueLabels": "hide",
+            "layers": [
+              {
+                "layerId": "l1",
+                "layerType": "data",
+                "seriesType": "bar_stacked",
+                "xAccessor": "pencere",
+                "accessors": [
+                  "olay"
+                ],
+                "splitAccessor": "event.outcome"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-dns-* | WHERE event.category == \"network\" | STATS olay = COUNT(*) BY pencere = BUCKET(@timestamp, 50, ?_tstart, ?_tend), event.outcome"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-network-p6",
+      "attributes": {
+        "title": "TARAMA ADAYI: cok hedefe dokunanlar",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-dns-* | WHERE event.category == \"network\" | STATS hedef = COUNT_DISTINCT(destination.ip), port = COUNT_DISTINCT(destination.port), olay = COUNT(*) BY source.ip | WHERE hedef >= 10 | SORT hedef DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "source.ip",
+                      "fieldName": "source.ip",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "hedef",
+                      "fieldName": "hedef",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "port",
+                      "fieldName": "port",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "source.ip"
+              },
+              {
+                "columnId": "hedef"
+              },
+              {
+                "columnId": "port"
+              },
+              {
+                "columnId": "olay"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-dns-* | WHERE event.category == \"network\" | STATS hedef = COUNT_DISTINCT(destination.ip), port = COUNT_DISTINCT(destination.port), olay = COUNT(*) BY source.ip | WHERE hedef >= 10 | SORT hedef DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-network-p7",
+      "attributes": {
+        "title": "En cok veri gonderenler (MB)",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-squid-* | STATS giden_mb = ROUND(SUM(source.bytes)/1048576.0, 2), gelen_mb = ROUND(SUM(destination.bytes)/1048576.0, 2) BY source.ip, destination.ip | WHERE giden_mb > 1 | SORT giden_mb DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "source.ip",
+                      "fieldName": "source.ip",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "destination.ip",
+                      "fieldName": "destination.ip",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "giden_mb",
+                      "fieldName": "giden_mb",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "gelen_mb",
+                      "fieldName": "gelen_mb",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "source.ip"
+              },
+              {
+                "columnId": "destination.ip"
+              },
+              {
+                "columnId": "giden_mb"
+              },
+              {
+                "columnId": "gelen_mb"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-squid-* | STATS giden_mb = ROUND(SUM(source.bytes)/1048576.0, 2), gelen_mb = ROUND(SUM(destination.bytes)/1048576.0, 2) BY source.ip, destination.ip | WHERE giden_mb > 1 | SORT giden_mb DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-network-p8",
+      "attributes": {
+        "title": "Engellenen hedef portlar",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-fortigate-*,logs-syslog-* | WHERE event.outcome == \"failure\" AND destination.port IS NOT NULL | STATS olay = COUNT(*), kaynak = COUNT_DISTINCT(source.ip) BY destination.port | SORT olay DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "destination.port",
+                      "fieldName": "destination.port",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "kaynak",
+                      "fieldName": "kaynak",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "destination.port"
+              },
+              {
+                "columnId": "olay"
+              },
+              {
+                "columnId": "kaynak"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-fortigate-*,logs-syslog-* | WHERE event.outcome == \"failure\" AND destination.port IS NOT NULL | STATS olay = COUNT(*), kaynak = COUNT_DISTINCT(source.ip) BY destination.port | SORT olay DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-network-p9",
+      "attributes": {
+        "title": "En cok gidilen alan adlari",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-squid",
+                  "query": {
+                    "esql": "FROM logs-squid-* | WHERE url.domain IS NOT NULL | STATS olay = COUNT(*) BY url.domain | SORT olay DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "url.domain",
+                      "fieldName": "url.domain",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "url.domain"
+              },
+              {
+                "columnId": "olay"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-squid-* | WHERE url.domain IS NOT NULL | STATS olay = COUNT(*) BY url.domain | SORT olay DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-squid",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-network-p10",
+      "attributes": {
+        "title": "GEO: disaridan gelen trafik",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | WHERE network.direction == \"inbound\" | STATS olay = COUNT(*), kaynak = COUNT_DISTINCT(source.ip), saglayici = VALUES(source.as.organization.name) BY source.geo.country_name | SORT olay DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "source.geo.country_name",
+                      "fieldName": "source.geo.country_name",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "kaynak",
+                      "fieldName": "kaynak",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "saglayici",
+                      "fieldName": "saglayici",
+                      "meta": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "source.geo.country_name"
+              },
+              {
+                "columnId": "olay"
+              },
+              {
+                "columnId": "kaynak"
+              },
+              {
+                "columnId": "saglayici"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | WHERE network.direction == \"inbound\" | STATS olay = COUNT(*), kaynak = COUNT_DISTINCT(source.ip), saglayici = VALUES(source.as.organization.name) BY source.geo.country_name | SORT olay DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-network-p11",
+      "attributes": {
+        "title": "GEO: disa giden hedefler",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | WHERE network.direction == \"outbound\" | STATS olay = COUNT(*), mb = ROUND(SUM(source.bytes)/1048576.0, 1), hedef = COUNT_DISTINCT(destination.ip) BY destination.geo.country_name, destination.as.organization.name | WHERE mb IS NOT NULL | SORT mb DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "destination.geo.country_name",
+                      "fieldName": "destination.geo.country_name",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "destination.as.organization.name",
+                      "fieldName": "destination.as.organization.name",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "mb",
+                      "fieldName": "mb",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "hedef",
+                      "fieldName": "hedef",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "destination.geo.country_name"
+              },
+              {
+                "columnId": "destination.as.organization.name"
+              },
+              {
+                "columnId": "olay"
+              },
+              {
+                "columnId": "mb"
+              },
+              {
+                "columnId": "hedef"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | WHERE network.direction == \"outbound\" | STATS olay = COUNT(*), mb = ROUND(SUM(source.bytes)/1048576.0, 1), hedef = COUNT_DISTINCT(destination.ip) BY destination.geo.country_name, destination.as.organization.name | WHERE mb IS NOT NULL | SORT mb DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-network-p12",
+      "attributes": {
+        "title": "Trafik yonu zaman serisi",
+        "visualizationType": "lnsXY",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | WHERE network.direction IS NOT NULL | STATS olay = COUNT(*) BY pencere = BUCKET(@timestamp, 50, ?_tstart, ?_tend), network.direction"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "pencere",
+                      "fieldName": "pencere",
+                      "meta": {
+                        "type": "date"
+                      }
+                    },
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "network.direction",
+                      "fieldName": "network.direction",
+                      "meta": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "legend": {
+              "isVisible": true,
+              "position": "right"
+            },
+            "preferredSeriesType": "bar_stacked",
+            "valueLabels": "hide",
+            "layers": [
+              {
+                "layerId": "l1",
+                "layerType": "data",
+                "seriesType": "bar_stacked",
+                "xAccessor": "pencere",
+                "accessors": [
+                  "olay"
+                ],
+                "splitAccessor": "network.direction"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | WHERE network.direction IS NOT NULL | STATS olay = COUNT(*) BY pencere = BUCKET(@timestamp, 50, ?_tstart, ?_tend), network.direction"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    }
+  ],
+  "dashboard": {
+    "attributes": {
+      "title": "Ag Trafigi",
+      "description": "Kim nereye baglaniyor, ne engelleniyor, kim veri gonderiyor.",
+      "panelsJSON": "[{\"type\": \"lens\", \"panelIndex\": \"p1\", \"gridData\": {\"x\": 0, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p1\"}, \"panelRefName\": \"panel_p1\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Ag olayi\"}, {\"type\": \"lens\", \"panelIndex\": \"p2\", \"gridData\": {\"x\": 12, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p2\"}, \"panelRefName\": \"panel_p2\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Engellenen\"}, {\"type\": \"lens\", \"panelIndex\": \"p3\", \"gridData\": {\"x\": 24, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p3\"}, \"panelRefName\": \"panel_p3\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Giden veri (MB)\"}, {\"type\": \"lens\", \"panelIndex\": \"p4\", \"gridData\": {\"x\": 36, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p4\"}, \"panelRefName\": \"panel_p4\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Farkli hedef\"}, {\"type\": \"lens\", \"panelIndex\": \"p5\", \"gridData\": {\"x\": 0, \"y\": 8, \"w\": 48, \"h\": 14, \"i\": \"p5\"}, \"panelRefName\": \"panel_p5\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Trafik zaman serisi (sonuc)\"}, {\"type\": \"lens\", \"panelIndex\": \"p6\", \"gridData\": {\"x\": 0, \"y\": 22, \"w\": 24, \"h\": 16, \"i\": \"p6\"}, \"panelRefName\": \"panel_p6\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"TARAMA ADAYI: cok hedefe dokunanlar\"}, {\"type\": \"lens\", \"panelIndex\": \"p7\", \"gridData\": {\"x\": 24, \"y\": 22, \"w\": 24, \"h\": 16, \"i\": \"p7\"}, \"panelRefName\": \"panel_p7\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"En cok veri gonderenler (MB)\"}, {\"type\": \"lens\", \"panelIndex\": \"p8\", \"gridData\": {\"x\": 0, \"y\": 38, \"w\": 24, \"h\": 14, \"i\": \"p8\"}, \"panelRefName\": \"panel_p8\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Engellenen hedef portlar\"}, {\"type\": \"lens\", \"panelIndex\": \"p9\", \"gridData\": {\"x\": 24, \"y\": 38, \"w\": 24, \"h\": 14, \"i\": \"p9\"}, \"panelRefName\": \"panel_p9\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"En cok gidilen alan adlari\"}, {\"type\": \"lens\", \"panelIndex\": \"p10\", \"gridData\": {\"x\": 0, \"y\": 52, \"w\": 26, \"h\": 15, \"i\": \"p10\"}, \"panelRefName\": \"panel_p10\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"GEO: disaridan gelen trafik\"}, {\"type\": \"lens\", \"panelIndex\": \"p11\", \"gridData\": {\"x\": 26, \"y\": 52, \"w\": 22, \"h\": 15, \"i\": \"p11\"}, \"panelRefName\": \"panel_p11\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"GEO: disa giden hedefler\"}, {\"type\": \"lens\", \"panelIndex\": \"p12\", \"gridData\": {\"x\": 0, \"y\": 67, \"w\": 48, \"h\": 13, \"i\": \"p12\"}, \"panelRefName\": \"panel_p12\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Trafik yonu zaman serisi\"}]",
+      "optionsJSON": "{\"useMargins\": true, \"hidePanelTitles\": false}",
+      "timeRestore": false,
+      "version": 1,
+      "kibanaSavedObjectMeta": {
+        "searchSourceJSON": "{\"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+      }
+    },
+    "references": [
+      {
+        "name": "panel_p1",
+        "type": "lens",
+        "id": "siem-lab-network-p1"
+      },
+      {
+        "name": "panel_p2",
+        "type": "lens",
+        "id": "siem-lab-network-p2"
+      },
+      {
+        "name": "panel_p3",
+        "type": "lens",
+        "id": "siem-lab-network-p3"
+      },
+      {
+        "name": "panel_p4",
+        "type": "lens",
+        "id": "siem-lab-network-p4"
+      },
+      {
+        "name": "panel_p5",
+        "type": "lens",
+        "id": "siem-lab-network-p5"
+      },
+      {
+        "name": "panel_p6",
+        "type": "lens",
+        "id": "siem-lab-network-p6"
+      },
+      {
+        "name": "panel_p7",
+        "type": "lens",
+        "id": "siem-lab-network-p7"
+      },
+      {
+        "name": "panel_p8",
+        "type": "lens",
+        "id": "siem-lab-network-p8"
+      },
+      {
+        "name": "panel_p9",
+        "type": "lens",
+        "id": "siem-lab-network-p9"
+      },
+      {
+        "name": "panel_p10",
+        "type": "lens",
+        "id": "siem-lab-network-p10"
+      },
+      {
+        "name": "panel_p11",
+        "type": "lens",
+        "id": "siem-lab-network-p11"
+      },
+      {
+        "name": "panel_p12",
+        "type": "lens",
+        "id": "siem-lab-network-p12"
+      }
+    ]
+  }
+}

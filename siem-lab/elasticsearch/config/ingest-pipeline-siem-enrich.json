@@ -1,0 +1,120 @@
+{
+  "_meta": {
+    "managed_by": "siem-lab",
+    "aciklama": "IP adreslerini cografya (GeoIP) ve ag sahibi (ASN) ile zenginlestirir"
+  },
+  "description": "SIEM Lab -- source.ip ve destination.ip icin GeoIP + ASN zenginlestirmesi",
+  "processors": [
+    {
+      "geoip": {
+        "if": "ctx.source?.ip != null",
+        "field": "source.ip",
+        "target_field": "source.geo",
+        "ignore_missing": true,
+        "properties": [
+          "continent_name",
+          "country_iso_code",
+          "country_name",
+          "region_iso_code",
+          "region_name",
+          "city_name",
+          "location"
+        ]
+      }
+    },
+    {
+      "geoip": {
+        "if": "ctx.source?.ip != null",
+        "field": "source.ip",
+        "target_field": "source.as",
+        "database_file": "GeoLite2-ASN.mmdb",
+        "ignore_missing": true,
+        "properties": [
+          "asn",
+          "organization_name"
+        ]
+      }
+    },
+    {
+      "rename": {
+        "field": "source.as.asn",
+        "target_field": "source.as.number",
+        "ignore_missing": true
+      }
+    },
+    {
+      "rename": {
+        "field": "source.as.organization_name",
+        "target_field": "source.as.organization.name",
+        "ignore_missing": true
+      }
+    },
+    {
+      "geoip": {
+        "if": "ctx.destination?.ip != null",
+        "field": "destination.ip",
+        "target_field": "destination.geo",
+        "ignore_missing": true,
+        "properties": [
+          "continent_name",
+          "country_iso_code",
+          "country_name",
+          "region_iso_code",
+          "region_name",
+          "city_name",
+          "location"
+        ]
+      }
+    },
+    {
+      "geoip": {
+        "if": "ctx.destination?.ip != null",
+        "field": "destination.ip",
+        "target_field": "destination.as",
+        "database_file": "GeoLite2-ASN.mmdb",
+        "ignore_missing": true,
+        "properties": [
+          "asn",
+          "organization_name"
+        ]
+      }
+    },
+    {
+      "rename": {
+        "field": "destination.as.asn",
+        "target_field": "destination.as.number",
+        "ignore_missing": true
+      }
+    },
+    {
+      "rename": {
+        "field": "destination.as.organization_name",
+        "target_field": "destination.as.organization.name",
+        "ignore_missing": true
+      }
+    },
+    {
+      "network_direction": {
+        "description": "ic/dis/gelen/giden -- ECS network.direction. Ozel aglar RFC1918.",
+        "internal_networks": [
+          "private"
+        ],
+        "ignore_missing": true
+      }
+    }
+  ],
+  "on_failure": [
+    {
+      "append": {
+        "field": "tags",
+        "value": "_siem_enrich_failure"
+      }
+    },
+    {
+      "set": {
+        "field": "siem.enrich_error",
+        "value": "{{ _ingest.on_failure_message }}"
+      }
+    }
+  ]
+}

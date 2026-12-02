@@ -1,0 +1,28 @@
+{
+  "aciklama": "Denetim/Uyum -- saklama politikasi ve denetim izi. Kisisel veri OKUMAZ.",
+  "elasticsearch": {
+    "cluster": [
+      "monitor",
+      "read_ilm"
+    ],
+    "indices": [
+      {
+        "names": [
+          ".kibana-event-log-*"
+        ],
+        "privileges": [
+          "read",
+          "view_index_metadata"
+        ]
+      }
+    ]
+  },
+  "kibana": {
+    "dashboard": [
+      "read"
+    ],
+    "savedObjectsManagement": [
+      "read"
+    ]
+  }
+}

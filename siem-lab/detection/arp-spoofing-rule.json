@@ -1,0 +1,75 @@
+{
+  "rule_id": "e8da6447-d985-4432-ac77-9f722549c419",
+  "name": "ARP Spoofing - Excessive ARP Anomalies from a Single Source",
+  "description": "A single source IP triggered a high number of ARP anomaly signatures in a short window. This is consistent with ARP cache poisoning, where an attacker redirects other hosts' traffic through their own machine to read or modify it (adversary-in-the-middle).",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-fortigate-*",
+    "logs-other-*"
+  ],
+  "query": "event.kind: \"alert\" and event.category: \"intrusion_detection\" and rule.name: *ARP*",
+  "threshold": {
+    "field": [
+      "source.ip"
+    ],
+    "value": 10,
+    "cardinality": []
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": [
+    "lab",
+    "mitre:t1557.002",
+    "tactic:credential-access",
+    "source:fortigate",
+    "severity:high"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1557/002/"
+  ],
+  "false_positives": [
+    "A newly deployed load balancer or HA appliance sends gratuitous ARP on startup, producing a short burst of similar traffic.",
+    "Network inventory or discovery tooling (for example nmap -sn) generates many ARP requests at once.",
+    "An authorised penetration test. Confirm against the engagement window before closing."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "source.ip",
+      "destination.ip",
+      "observer.product",
+      "rule.name"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0006",
+        "name": "Credential Access",
+        "reference": "https://attack.mitre.org/tactics/TA0006/"
+      },
+      "technique": [
+        {
+          "id": "T1557",
+          "name": "Adversary-in-the-Middle",
+          "reference": "https://attack.mitre.org/techniques/T1557/",
+          "subtechnique": [
+            {
+              "id": "T1557.002",
+              "name": "ARP Cache Poisoning",
+              "reference": "https://attack.mitre.org/techniques/T1557/002/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nOne host is claiming to own IP addresses that belong to other machines. If it succeeds, that host sees traffic meant for someone else -- including credentials sent over unencrypted protocols.\n\n## Triage steps\n\n**1. Identify the source host.**\nLook up `source.ip` in the asset inventory. Note the owner, department and whether it is a server, workstation or network appliance.\n\n**2. Check whether an attack tool was launched on it.**\n```\nsource.ip: \"<SOURCE_IP>\" and event.category: \"process\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE source.ip == \"<SOURCE_IP>\" AND event.category == \"process\"\n| KEEP @timestamp, event.action, source.ip, destination.ip, observer.product, rule.name\n| SORT @timestamp DESC\n| LIMIT 100\n```\nLook for arpspoof, ettercap, bettercap, cain, responder in `process.command_line`.\nIf you find one, this is confirmed malicious -- go to step 5.\n\n**3. Check the victim side.**\n```\nevent.code: \"4199\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE event.code == \"4199\"\n| KEEP @timestamp, event.action, source.ip, destination.ip, observer.product, rule.name\n| SORT @timestamp DESC\n| LIMIT 100\n```\nWindows logs event ID 4199 on IP address conflict. A conflict in the same time window as this alert means the spoofing worked.\n\n**4. Check what happened next on the source host.**\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, source.ip, destination.ip, observer.product, rule.name\n| SORT @timestamp DESC\n| LIMIT 100\n```\nSet the time range to the alert time plus 30 minutes. Look for file creation, credential access or file deletion.\n\n**5. Decide.**\n\n| Finding | Action |\n|---|---|\n| Attack tool found in process events | Escalate to L2 immediately |\n| IP conflict on another host in the same window | Escalate to L2 |\n| Source is a load balancer / router / HA pair | Close as benign, add to exceptions |\n| Source is a workstation, no tool found | Escalate to L2 for host review |\n\n## When escalating, include\n- `source.ip` and the resolved hostname and owner\n- Alert time and event count\n- Any process events found in step 2\n- Whether an IP conflict was observed (step 3)\n\n## Do not\nDo not close this alert only because the traffic was blocked by the firewall. The block stops the traffic, not the attacker. The host is still doing something it should not.",
+  "actions": []
+}

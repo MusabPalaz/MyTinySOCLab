@@ -1,0 +1,75 @@
+{
+  "rule_id": "siem-lab-removable-media-connected",
+  "name": "Insider Risk - Removable Storage Device Connected",
+  "description": "A removable storage device was connected to an endpoint. Alone this is routine. Next to bulk file access, or outside working hours, it is the classic manual exfiltration path -- one that leaves no network trace at all.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-winevent-*",
+    "logs-other-*"
+  ],
+  "query": "event.code: (\"6416\" or \"2003\" or \"2100\" or \"2102\")",
+  "threshold": {
+    "field": [
+      "host.name",
+      "user.name"
+    ],
+    "value": 1,
+    "cardinality": []
+  },
+  "interval": "5m",
+  "from": "now-900s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "low",
+  "risk_score": 21,
+  "tags": [
+    "lab",
+    "mitre:t1052.001",
+    "tactic:exfiltration",
+    "kind:insider-risk"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1052/001/"
+  ],
+  "false_positives": [
+    "Normal use of a USB headset, keyboard, mouse, webcam or docking station. Most of these events are not storage devices at all.",
+    "IT staff using bootable media or installation drives.",
+    "Corporate encrypted drives issued for approved data transfer."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "host.name",
+      "user.name",
+      "event.code",
+      "event.action"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0010",
+        "name": "Exfiltration",
+        "reference": "https://attack.mitre.org/tactics/TA0010/"
+      },
+      "technique": [
+        {
+          "id": "T1052",
+          "name": "Exfiltration Over Physical Medium",
+          "reference": "https://attack.mitre.org/techniques/T1052/",
+          "subtechnique": [
+            {
+              "id": "T1052.001",
+              "name": "Exfiltration over USB",
+              "reference": "https://attack.mitre.org/techniques/T1052/001/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nA device was plugged in. On its own this is a low-severity event and most of these alerts close as routine.\n\n**This rule exists for correlation, not for its own sake.** Do not spend long on it in isolation -- spend the time on step 1.\n\n## Triage steps\n\n**1. What else happened on this host in the same window?** This decides everything.\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, host.name, user.name, event.code\n| SORT @timestamp DESC\n| LIMIT 100\n```\nSet the range to two hours either side of the alert. Look for:\n- a burst of file access events (event code 4663)\n- access to file servers or sensitive shares\n- archive creation\n\nIf you find any of these, **escalate to L2**. Files were copied to a device that left the building.\n\n**2. What time did it happen?**\nOutside working hours, and especially between 01:00 and 05:00, changes the picture. A device connected at 03:00 on a workstation that is normally idle deserves attention regardless of what else you find.\n\n**3. Who is the user?**\n`user.name`. Two things matter: whether they have access to sensitive data, and whether they are under notice or in a role change. HR context is not visible in the SIEM -- if steps 1 or 2 raised concern, ask L2 to check.\n\n**4. Is the host meant to allow this?**\nDevelopment machines and IT workstations often use removable media legitimately. Finance and HR workstations usually should not.\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Bulk file access in the same window (step 1) | **Escalate to L2** |\n| Outside working hours on a normally idle host (step 2) | **Escalate to L2** |\n| Sensitive share accessed around the same time | **Escalate to L2** |\n| Nothing else on the host, working hours, IT or development machine | Close as routine |\n\n## Escalate with\n- `host.name`, `user.name`, and the time of connection\n- Everything found in step 1, with counts and timestamps\n- Which shares or file servers were accessed\n- Whether the user's role normally involves removable media\n\n## Tuning note\nIf this rule produces too much noise, the fix is to narrow the event codes to storage devices only. Do not disable it -- correlation value is why it exists.",
+  "actions": []
+}

@@ -1,0 +1,15 @@
+{
+  "template": {
+    "settings": {
+      "index.number_of_shards": 1,
+      "index.number_of_replicas": 0,
+      "index.refresh_interval": "5s",
+      "index.mapping.total_fields.limit": 2000,
+      "index.default_pipeline": "siem-enrich"
+    }
+  },
+  "_meta": {
+    "description": "SIEM Lab -- kaynaklarin PAYLASTIGI indeks ayarlari. Saklama suresi burada DEGIL: her kaynagin kendi ILM policy'si var ve index template'inde tanimli.",
+    "managed_by": "siem-lab"
+  }
+}

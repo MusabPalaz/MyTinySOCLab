@@ -1,0 +1,55 @@
+{
+  "rule_id": "siem-lab-waf-multi-vector-probe",
+  "name": "WAF - Multiple Attack Classes from One Source",
+  "description": "A single source triggered WAF rules across several different attack classes in a short window. One stray payload is noise; SQL injection followed by XSS followed by path traversal from the same address is somebody working through a checklist. That is a tool, not a mistake.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": ["logs-waf-*"],
+  "query": "event.kind: \"alert\" and event.category: \"intrusion_detection\" and event.outcome: \"failure\" and source.ip: *",
+  "threshold": {
+    "field": ["source.ip"],
+    "value": 5,
+    "cardinality": [
+      { "field": "waf.attack_type", "value": 3 }
+    ]
+  },
+  "interval": "1m",
+  "from": "now-900s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": ["lab", "mitre:t1190", "tactic:initial-access", "kind:threshold", "kind:web"],
+  "references": [
+    "https://attack.mitre.org/techniques/T1190/",
+    "https://coreruleset.org/docs/concepts/anomaly_scoring/"
+  ],
+  "false_positives": [
+    "A security scanner your own team is running. Confirm with whoever owns the scanning schedule before escalating.",
+    "A penetration test in progress. Should be on a calendar; if it is not, treat it as real.",
+    "A badly written client sending malformed input repeatedly. Usually one attack class, not several, and always the same URL."
+  ],
+  "investigation_fields": {
+    "field_names": ["source.ip", "waf.attack_type", "waf.anomaly_score", "rule.id", "rule.name", "url.original"]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0001",
+        "name": "Initial Access",
+        "reference": "https://attack.mitre.org/tactics/TA0001/"
+      },
+      "technique": [
+        {
+          "id": "T1190",
+          "name": "Exploit Public-Facing Application",
+          "reference": "https://attack.mitre.org/techniques/T1190/"
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\n\nThe WAF blocked requests from one source across **three or more different attack classes**. A single SQL injection attempt can be a scanner on the internet hitting everything. Three different classes from the same address in fifteen minutes is somebody enumerating what your application is vulnerable to.\n\nThe requests were **blocked** -- the WAF did its job. This alert is not about damage, it is about intent: somebody is looking, and they will keep looking.\n\n## Triage steps\n\n**1. What did they try?**\n```\nFROM logs-waf-*\n| WHERE source.ip == \"<IP>\"\n| KEEP @timestamp, waf.attack_type, waf.anomaly_score, rule.id, rule.name, url.original\n| SORT @timestamp ASC\n| LIMIT 100\n```\nRead it in order. A scanner works alphabetically or by category. A human pokes at one thing, then another, with gaps in between.\n\n**2. Where is the source?**\n```\nFROM logs-waf-*\n| WHERE source.ip == \"<IP>\"\n| STATS istek = COUNT(*) BY source.geo.country_name, source.as.organization.name\n```\nGeoIP enrichment fills these automatically. A hosting provider or VPN exit node is a much stronger signal than a residential address.\n\n**3. Did anything get through?**\nThis is the question that matters. The WAF only logs what it flagged; the requests it allowed are in the web server's own access log.\n\n```\nFROM logs-waf-*\n| WHERE source.ip == \"<IP>\"\n| STATS engellenen = COUNT(*) WHERE event.outcome == \"failure\",\n        gecen = COUNT(*) WHERE event.outcome == \"success\"\n```\nIf `gecen` is above zero the WAF was in detection mode for those, or the payload scored below the anomaly threshold. Both need looking at.\n\n**4. Check the anomaly scores.**\n```\nFROM logs-waf-*\n| WHERE source.ip == \"<IP>\"\n| STATS tepe = MAX(waf.anomaly_score), ortalama = AVG(waf.anomaly_score)\n```\n\n| Score | Meaning |\n|---|---|\n| 5 | One critical rule. Threshold is 5, so this only just blocked. |\n| 15-30 | Several rules matched. Unambiguous. |\n| Below 5 | Would **not** have been blocked. Worth reviewing what is scoring low. |\n\n## Tuning\n\nIf this fires on your own scanner, do **not** disable the rule. Add the scanner's address as an exception in `waf/tuning.conf`, so the WAF still protects against everybody else:\n\n```\nSecRule REMOTE_ADDR \"@ipMatch 10.0.50.7\" \\\n  \"id:900200,phase:1,pass,nolog,ctl:ruleEngine=DetectionOnly\"\n```\n\nThat keeps the scanner's traffic visible in the logs while stopping it from being blocked.\n\n## If confirmed\n\n1. Block the source at the network edge -- the WAF is the last layer, not the first.\n2. Check whether the targeted paths actually exist in the application.\n3. Review whether the anomaly threshold (currently 5) is right for those paths.\n4. If the source is inside the network, treat it as a compromised host, not a scanner.",
+  "actions": []
+}

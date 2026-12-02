@@ -1,0 +1,51 @@
+{
+  "aciklama": "L1 Triyaj -- alarm okur, ticket acar. Kural yazamaz.",
+  "elasticsearch": {
+    "cluster": [
+      "monitor"
+    ],
+    "indices": [
+      {
+        "names": [
+          "logs-winevent-*",
+          "logs-syslog-*",
+          "logs-fortigate-*",
+          "logs-dns-*",
+          "logs-other-*"
+        ],
+        "privileges": [
+          "read",
+          "view_index_metadata"
+        ]
+      },
+      {
+        "names": [
+          ".alerts-security.alerts-default*",
+          ".internal.alerts-security.alerts-default-*",
+          ".siem-signals-*",
+          ".lists-*",
+          ".items-*"
+        ],
+        "privileges": [
+          "read",
+          "view_index_metadata",
+          "write"
+        ]
+      }
+    ]
+  },
+  "kibana": {
+    "siem": [
+      "read"
+    ],
+    "securitySolutionCasesV2": [
+      "all"
+    ],
+    "dashboard": [
+      "read"
+    ],
+    "discover": [
+      "read"
+    ]
+  }
+}

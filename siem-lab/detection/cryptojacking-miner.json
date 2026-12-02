@@ -1,0 +1,71 @@
+{
+  "rule_id": "siem-lab-cryptojacking-miner",
+  "name": "Cryptojacking - Mining Software or Mining Pool Connection",
+  "description": "A host is running cryptocurrency mining software, connecting to a mining pool, or resolving a known pool domain. The immediate cost is electricity and worn hardware; the real concern is how the miner got there, since the same delivery path can deliver anything else.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-winevent-*",
+    "logs-syslog-*",
+    "logs-fortigate-*",
+    "logs-dns-*",
+    "logs-other-*"
+  ],
+  "query": "process.executable: (*xmrig* or *cpuminer* or *minerd* or *nbminer* or *phoenixminer* or *t-rex.exe*) or process.command_line: (*stratum* or *donate-level* or *xmrig* or *nicehash*) or dns.question.name: (*minexmr* or *supportxmr* or *crypto-pool* or *hashvault* or *nanopool* or *spacepools* or *miningpool* or *nicehash*) or (destination.port: (3333 or 4444 or 5555 or 7777 or 8333 or 14444 or 45700) and event.category: \"network\")",
+  "threshold": {
+    "field": [
+      "source.ip"
+    ],
+    "value": 20,
+    "cardinality": []
+  },
+  "interval": "5m",
+  "from": "now-900s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "medium",
+  "risk_score": 47,
+  "tags": [
+    "lab",
+    "mitre:t1496",
+    "tactic:impact",
+    "kind:cryptojacking"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1496/"
+  ],
+  "false_positives": [
+    "A developer or researcher testing blockchain software on a workstation. Confirm with the user and their manager.",
+    "Ports 3333 and 4444 are also used by unrelated applications. A port match alone, with no process or DNS evidence, is weak.",
+    "Security research or malware analysis on a sandbox host. Exclude those hosts explicitly.",
+    "Grouping is by source.ip rather than host.name: most of the evidence is network traffic to the pool, and firewall logs carry no hostname. Resolve the address to a host during triage."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "source.ip",
+      "host.name",
+      "process.executable",
+      "dns.question.name"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0040",
+        "name": "Impact",
+        "reference": "https://attack.mitre.org/tactics/TA0040/"
+      },
+      "technique": [
+        {
+          "id": "T1496",
+          "name": "Resource Hijacking",
+          "reference": "https://attack.mitre.org/techniques/T1496/"
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nSomeone else is using your compute. Cryptojacking is often dismissed as low severity, and the mining itself is. **The delivery mechanism is not.** Whatever put a miner on this host could have put a backdoor there instead -- and often does both.\n\n## Triage steps\n\n**1. Which evidence triggered it?** The three types are not equally strong.\n\n| Evidence | Confidence |\n|---|---|\n| A known miner binary in `process.executable` | Confirmed |\n| A mining pool domain in `dns.question.name` | Strong |\n| A stratum port with no process or DNS evidence | Weak -- verify before escalating |\n\n**2. Where did the binary come from?**\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, source.ip, host.name, process.executable, dns.question.name\n| SORT @timestamp DESC\n| LIMIT 100\n```\nSet the range to the last 24 hours. The path matters:\n- Under Downloads: the user probably installed it themselves.\n- Under ProgramData, Public, AppData or a Windows subdirectory: **it was dropped there. Escalate.**\n\n**3. Check the parent process.**\n`process.parent.executable`. A browser or an Office application as parent means drive-by delivery, not a user decision.\n\n**4. Look for anything else from the same delivery.**\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, source.ip, host.name, process.executable, dns.question.name\n| SORT @timestamp DESC\n| LIMIT 100\n```\nA host that received a miner may have received more. Look for persistence, script execution, or outbound connections to anything other than the pool.\n\n**5. Check whether it spread.**\n```\ndns.question.name: (*minexmr* or *crypto-pool* or *hashvault*)\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE (dns.question.name LIKE \"*minexmr*\" OR dns.question.name LIKE \"*crypto-pool*\" OR dns.question.name LIKE \"*hashvault*\")\n| KEEP @timestamp, event.action, source.ip, host.name, process.executable, dns.question.name\n| SORT @timestamp DESC\n| LIMIT 100\n```\nRemove the host filter. Multiple hosts resolving pool domains means a worm or a compromised deployment channel, not a curious user.\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Binary in a system or hidden path (step 2) | **Escalate to L2** |\n| Parent is a browser or Office application (step 3) | **Escalate to L2** |\n| More than one host affected (step 5) | **Escalate to L2** |\n| Other suspicious activity on the host (step 4) | **Escalate to L2** |\n| Single host, binary in the user's Downloads, user admits installing it | Close as policy violation. Refer to HR/IT policy, request removal. |\n| Port match only, no process or DNS evidence | Close as insufficient evidence, note the port and destination |\n\n## Escalate with\n- `host.name`, `user.name`\n- `process.executable` and its full path, `process.parent.executable`\n- The pool domain or destination and port\n- Whether other hosts show the same behaviour (step 5)",
+  "actions": []
+}

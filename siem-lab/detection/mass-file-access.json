@@ -1,0 +1,86 @@
+{
+  "rule_id": "siem-lab-mass-file-access",
+  "name": "Mass File Access from a Single Host - Possible Encryption or Bulk Collection",
+  "description": "A single host generated a very high number of file object access events in a short window. Two things produce this pattern: ransomware encrypting files, and a user or process bulk-copying data before exfiltration. Both are urgent, for different reasons.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-winevent-*",
+    "logs-other-*"
+  ],
+  "query": "event.code: (\"4663\" or \"4660\" or \"4656\")",
+  "threshold": {
+    "field": [
+      "host.name",
+      "user.name"
+    ],
+    "value": 50,
+    "cardinality": []
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": [
+    "lab",
+    "mitre:t1486",
+    "mitre:t1005",
+    "tactic:impact",
+    "tactic:collection",
+    "kind:threshold"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1486/",
+    "https://attack.mitre.org/techniques/T1005/"
+  ],
+  "false_positives": [
+    "Backup jobs, antivirus full scans and search indexing all read many files. Confirm the process and the schedule.",
+    "A user copying a large project folder to or from a network share.",
+    "Migration or synchronisation tooling during a planned data move."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "host.name",
+      "user.name",
+      "process.executable",
+      "event.code"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0040",
+        "name": "Impact",
+        "reference": "https://attack.mitre.org/tactics/TA0040/"
+      },
+      "technique": [
+        {
+          "id": "T1486",
+          "name": "Data Encrypted for Impact",
+          "reference": "https://attack.mitre.org/techniques/T1486/"
+        }
+      ]
+    },
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0009",
+        "name": "Collection",
+        "reference": "https://attack.mitre.org/tactics/TA0009/"
+      },
+      "technique": [
+        {
+          "id": "T1005",
+          "name": "Data from Local System",
+          "reference": "https://attack.mitre.org/techniques/T1005/"
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nSomething touched a lot of files very quickly. Your first job is to work out which of three things it was: ransomware, bulk data collection, or a backup job.\n\n## Triage steps\n\n**1. Which process is doing it?**\nOpen the alert and read `process.executable`.\n- A backup agent, antivirus scanner or indexing service: likely benign, go to step 4.\n- `rundll32.exe`, an executable under Users, Public, Temp or ProgramData: **escalate immediately**, this is ransomware behaviour.\n- Explorer, an archive tool (7z, WinRAR), or a script host: possible data collection, go to step 3.\n\n**2. Check for recovery destruction on the same host.** This separates ransomware from everything else.\n```\nhost.name: \"<HOSTNAME>\" and process.command_line: (*shadow* or *\"delete catalog\"*)\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\" AND (process.command_line LIKE \"*shadow*\" OR process.command_line LIKE \"*\"delete catalog\"*\")\n| KEEP @timestamp, event.action, host.name, user.name, process.executable, event.code\n| SORT @timestamp DESC\n| LIMIT 100\n```\nAny result means ransomware. **Escalate P1.**\n\n**3. Check for staging and exfiltration.**\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, host.name, user.name, process.executable, event.code\n| SORT @timestamp DESC\n| LIMIT 100\n```\nSet the range to the alert time plus two hours. Look for:\n- an archive being created (`.7z`, `.zip`, `.rar` in the command line)\n- a large outbound transfer\n- a removable device being connected\n\n**4. Check the timing.**\nDid this run at a time that matches a scheduled job? A backup at 02:00 is expected. The same volume at 14:00 from a workstation is not.\n\n**5. Check the account.**\nIs `user.name` a service account that normally does this, or an interactive user?\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Shadow copy deletion on the same host (step 2) | **Escalate P1 -- ransomware** |\n| Unknown or user-writable process path (step 1) | **Escalate P1** |\n| Archive creation or large outbound transfer follows | **Escalate to L2 -- possible exfiltration** |\n| Removable device connected in the same window | **Escalate to L2 -- possible insider** |\n| Known backup or antivirus process on schedule | Close, request an exception for that process |\n\n## Escalate with\n- `host.name`, `user.name`, `process.executable`\n- The event count from the alert\n- Results of steps 2 and 3\n- Whether the activity is still ongoing",
+  "actions": []
+}

@@ -1,0 +1,474 @@
+{
+  "lens": [
+    {
+      "id": "siem-lab-soc-overview-p1",
+      "attributes": {
+        "title": "Toplam alarm",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-lab-alerts",
+                  "query": {
+                    "esql": "FROM .alerts-security.alerts-default* | STATS alarm = COUNT(*)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "alarm",
+                      "fieldName": "alarm",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "alarm",
+            "subtitle": "secili zaman araliginda"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM .alerts-security.alerts-default* | STATS alarm = COUNT(*)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-lab-alerts",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-soc-overview-p2",
+      "attributes": {
+        "title": "Kritik + Yuksek",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-lab-alerts",
+                  "query": {
+                    "esql": "FROM .alerts-security.alerts-default* | WHERE kibana.alert.severity IN (\"critical\",\"high\") | STATS alarm = COUNT(*)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "alarm",
+                      "fieldName": "alarm",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "alarm",
+            "subtitle": "oncelikli inceleme"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM .alerts-security.alerts-default* | WHERE kibana.alert.severity IN (\"critical\",\"high\") | STATS alarm = COUNT(*)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-lab-alerts",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-soc-overview-p3",
+      "attributes": {
+        "title": "Alarm ureten kural",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-lab-alerts",
+                  "query": {
+                    "esql": "FROM .alerts-security.alerts-default* | STATS kural = COUNT_DISTINCT(kibana.alert.rule.name)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "kural",
+                      "fieldName": "kural",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "kural",
+            "subtitle": "farkli kural sayisi"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM .alerts-security.alerts-default* | STATS kural = COUNT_DISTINCT(kibana.alert.rule.name)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-lab-alerts",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-soc-overview-p4",
+      "attributes": {
+        "title": "Etkilenen varlik",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-lab-alerts",
+                  "query": {
+                    "esql": "FROM .alerts-security.alerts-default* | STATS varlik = COUNT_DISTINCT(host.name)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "varlik",
+                      "fieldName": "varlik",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "varlik",
+            "subtitle": "alarm alan host"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM .alerts-security.alerts-default* | STATS varlik = COUNT_DISTINCT(host.name)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-lab-alerts",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-soc-overview-p5",
+      "attributes": {
+        "title": "Alarm zaman serisi (severity)",
+        "visualizationType": "lnsXY",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-lab-alerts",
+                  "query": {
+                    "esql": "FROM .alerts-security.alerts-default* | STATS alarm = COUNT(*) BY pencere = BUCKET(@timestamp, 50, ?_tstart, ?_tend), kibana.alert.severity"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "pencere",
+                      "fieldName": "pencere",
+                      "meta": {
+                        "type": "date"
+                      }
+                    },
+                    {
+                      "columnId": "alarm",
+                      "fieldName": "alarm",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "kibana.alert.severity",
+                      "fieldName": "kibana.alert.severity",
+                      "meta": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "legend": {
+              "isVisible": true,
+              "position": "right"
+            },
+            "preferredSeriesType": "bar_stacked",
+            "valueLabels": "hide",
+            "layers": [
+              {
+                "layerId": "l1",
+                "layerType": "data",
+                "seriesType": "bar_stacked",
+                "xAccessor": "pencere",
+                "accessors": [
+                  "alarm"
+                ],
+                "splitAccessor": "kibana.alert.severity"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM .alerts-security.alerts-default* | STATS alarm = COUNT(*) BY pencere = BUCKET(@timestamp, 50, ?_tstart, ?_tend), kibana.alert.severity"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-lab-alerts",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-soc-overview-p6",
+      "attributes": {
+        "title": "Kural bazinda alarm",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-lab-alerts",
+                  "query": {
+                    "esql": "FROM .alerts-security.alerts-default* | STATS alarm = COUNT(*), son = MAX(@timestamp) BY kibana.alert.rule.name, kibana.alert.severity | SORT alarm DESC | LIMIT 20"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "kibana.alert.rule.name",
+                      "fieldName": "kibana.alert.rule.name",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "kibana.alert.severity",
+                      "fieldName": "kibana.alert.severity",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "alarm",
+                      "fieldName": "alarm",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "son",
+                      "fieldName": "son",
+                      "meta": {
+                        "type": "date"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "kibana.alert.rule.name"
+              },
+              {
+                "columnId": "kibana.alert.severity"
+              },
+              {
+                "columnId": "alarm"
+              },
+              {
+                "columnId": "son"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM .alerts-security.alerts-default* | STATS alarm = COUNT(*), son = MAX(@timestamp) BY kibana.alert.rule.name, kibana.alert.severity | SORT alarm DESC | LIMIT 20"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-lab-alerts",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-soc-overview-p7",
+      "attributes": {
+        "title": "KORELASYON: ayni host'ta birden fazla kural",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-lab-alerts",
+                  "query": {
+                    "esql": "FROM .alerts-security.alerts-default* | STATS kural = COUNT_DISTINCT(kibana.alert.rule.name), kurallar = VALUES(kibana.alert.rule.name) BY host.name | WHERE kural >= 2 | SORT kural DESC | LIMIT 10"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "host.name",
+                      "fieldName": "host.name",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "kural",
+                      "fieldName": "kural",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "kurallar",
+                      "fieldName": "kurallar",
+                      "meta": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "host.name"
+              },
+              {
+                "columnId": "kural"
+              },
+              {
+                "columnId": "kurallar"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM .alerts-security.alerts-default* | STATS kural = COUNT_DISTINCT(kibana.alert.rule.name), kurallar = VALUES(kibana.alert.rule.name) BY host.name | WHERE kural >= 2 | SORT kural DESC | LIMIT 10"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-lab-alerts",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    }
+  ],
+  "dashboard": {
+    "attributes": {
+      "title": "SOC - Genel Bakis",
+      "description": "Vardiya baslangicinda ilk bakilacak ekran: acik alarmlar, hangi kural, hangi varlik.",
+      "panelsJSON": "[{\"type\": \"lens\", \"panelIndex\": \"p1\", \"gridData\": {\"x\": 0, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p1\"}, \"panelRefName\": \"panel_p1\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Toplam alarm\"}, {\"type\": \"lens\", \"panelIndex\": \"p2\", \"gridData\": {\"x\": 12, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p2\"}, \"panelRefName\": \"panel_p2\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Kritik + Yuksek\"}, {\"type\": \"lens\", \"panelIndex\": \"p3\", \"gridData\": {\"x\": 24, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p3\"}, \"panelRefName\": \"panel_p3\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Alarm ureten kural\"}, {\"type\": \"lens\", \"panelIndex\": \"p4\", \"gridData\": {\"x\": 36, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p4\"}, \"panelRefName\": \"panel_p4\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Etkilenen varlik\"}, {\"type\": \"lens\", \"panelIndex\": \"p5\", \"gridData\": {\"x\": 0, \"y\": 8, \"w\": 48, \"h\": 14, \"i\": \"p5\"}, \"panelRefName\": \"panel_p5\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Alarm zaman serisi (severity)\"}, {\"type\": \"lens\", \"panelIndex\": \"p6\", \"gridData\": {\"x\": 0, \"y\": 22, \"w\": 28, \"h\": 16, \"i\": \"p6\"}, \"panelRefName\": \"panel_p6\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Kural bazinda alarm\"}, {\"type\": \"lens\", \"panelIndex\": \"p7\", \"gridData\": {\"x\": 28, \"y\": 22, \"w\": 20, \"h\": 16, \"i\": \"p7\"}, \"panelRefName\": \"panel_p7\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"KORELASYON: ayni host'ta birden fazla kural\"}]",
+      "optionsJSON": "{\"useMargins\": true, \"hidePanelTitles\": false}",
+      "timeRestore": false,
+      "version": 1,
+      "kibanaSavedObjectMeta": {
+        "searchSourceJSON": "{\"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+      }
+    },
+    "references": [
+      {
+        "name": "panel_p1",
+        "type": "lens",
+        "id": "siem-lab-soc-overview-p1"
+      },
+      {
+        "name": "panel_p2",
+        "type": "lens",
+        "id": "siem-lab-soc-overview-p2"
+      },
+      {
+        "name": "panel_p3",
+        "type": "lens",
+        "id": "siem-lab-soc-overview-p3"
+      },
+      {
+        "name": "panel_p4",
+        "type": "lens",
+        "id": "siem-lab-soc-overview-p4"
+      },
+      {
+        "name": "panel_p5",
+        "type": "lens",
+        "id": "siem-lab-soc-overview-p5"
+      },
+      {
+        "name": "panel_p6",
+        "type": "lens",
+        "id": "siem-lab-soc-overview-p6"
+      },
+      {
+        "name": "panel_p7",
+        "type": "lens",
+        "id": "siem-lab-soc-overview-p7"
+      }
+    ]
+  }
+}

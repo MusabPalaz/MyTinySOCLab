@@ -1,0 +1,25 @@
+{
+  "ad": "siem-aylik",
+  "etkin": false,
+  "katman": "full",
+  "aciklama": "Uzun saklama katmani -- klasik semadaki 'full'. Bir yil geriye gidebilen tek kurtarma noktasi. Adli inceleme ve denetim talepleri icin.",
+  "kapsam_notu": "squid, dns ve other DISLANDI. Bu katman 12 ay yasiyor; 30 gunluk kaynaklari tasisaydi KVKK silme yukumlulugu fiilen yerine gelmemis olurdu. Kalan kaynaklarin en uzunu 180 gun oldugu icin 365 gunluk yedek onlarda da veriden uzun yasar -- bilincli tercih, gerekce ROLLER.md degil bu dosya.",
+  "politika": {
+    "schedule": "0 30 3 1 * ?",
+    "name": "<siem-aylik-{now/M}>",
+    "repository": "siem-yedek",
+    "config": {
+      "indices": [
+        "logs-*",
+        "-logs-squid-*",
+        "-logs-dns-*",
+        "-logs-other-*",
+        ".kibana*",
+        ".alerts-security.alerts-default*"
+      ],
+      "include_global_state": true,
+      "ignore_unavailable": true
+    },
+    "retention": { "expire_after": "365d", "min_count": 1, "max_count": 14 }
+  }
+}

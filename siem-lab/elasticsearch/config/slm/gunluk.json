@@ -1,0 +1,18 @@
+{
+  "ad": "siem-gunluk",
+  "etkin": true,
+  "katman": "incremental",
+  "aciklama": "Ince taneli kurtarma noktasi. Her gece calisir, kisa saklanir. Dun aksam bozulan bir seyi geri almak icin kullanilir; arsiv degildir.",
+  "kapsam_notu": "Her sey dahil -- squid ve dns de. Bu katman 7 gun yasadigi icin 30 gunluk saklama politikasini delmez.",
+  "politika": {
+    "schedule": "0 30 1 * * ?",
+    "name": "<siem-gunluk-{now/d}>",
+    "repository": "siem-yedek",
+    "config": {
+      "indices": ["logs-*", ".kibana*", ".alerts-security.alerts-default*"],
+      "include_global_state": true,
+      "ignore_unavailable": true
+    },
+    "retention": { "expire_after": "7d", "min_count": 3, "max_count": 10 }
+  }
+}

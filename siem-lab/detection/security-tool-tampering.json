@@ -1,0 +1,74 @@
+{
+  "rule_id": "siem-lab-security-tool-tampering",
+  "name": "Defense Evasion - Security Tooling Disabled or Tampered With",
+  "description": "Antivirus or endpoint protection was disabled, or its configuration was changed from the command line. Attackers do this before dropping a payload. A machine that has just lost its protection is blind for everything that follows.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-winevent-*",
+    "logs-other-*"
+  ],
+  "query": "event.code: (\"5007\" or \"5001\" or \"1116\") or process.command_line: (*Set-MpPreference* or *DisableRealtimeMonitoring* or *DisableAntiSpyware* or *DisableBehaviorMonitoring* or *MpCmdRun* or *WinDefend* or *MsMpSvc* or *SecurityHealthService*)",
+  "threshold": {
+    "field": [
+      "host.name"
+    ],
+    "value": 1,
+    "cardinality": []
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": [
+    "lab",
+    "mitre:t1562.001",
+    "tactic:defense-evasion",
+    "kind:tampering"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1562/001/"
+  ],
+  "false_positives": [
+    "Endpoint protection deployment or migration: the old agent is stopped while the new one installs. Check with the endpoint team for an active rollout.",
+    "A developer temporarily excluding a build directory to speed up compilation. Common but still worth a conversation.",
+    "Software installers that stop services during setup."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "host.name",
+      "user.name",
+      "process.command_line",
+      "process.parent.executable"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0005",
+        "name": "Defense Evasion",
+        "reference": "https://attack.mitre.org/tactics/TA0005/"
+      },
+      "technique": [
+        {
+          "id": "T1562",
+          "name": "Impair Defenses",
+          "reference": "https://attack.mitre.org/techniques/T1562/",
+          "subtechnique": [
+            {
+              "id": "T1562.001",
+              "name": "Disable or Modify Tools",
+              "reference": "https://attack.mitre.org/techniques/T1562/001/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nThe endpoint's own defenses were turned down or off. Whether or not you find anything else, this host is now less protected than the rest of the estate.\n\n## Triage steps\n\n**1. What exactly changed?**\nRead `process.command_line`. Distinguish:\n- **Exclusion added** (a path or extension added to the allow list): attackers add the folder they are about to write to.\n- **Real-time protection disabled**: no legitimate reason on a normal workstation.\n- **Service stopped**: check which service.\n\n**2. Who did it and are they allowed to?**\n`user.name` -- is this a local administrator, a service account, or a standard user? A standard user should not be able to do this at all. If they did, look for a privilege escalation alert on the same host.\n\n**3. What happened in the next 30 minutes?**\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, host.name, user.name, process.command_line, process.parent.executable\n| SORT @timestamp DESC\n| LIMIT 100\n```\nThis is the important step. Protection was removed for a reason. Look for a new process, a downloaded file, or an outbound connection right after.\n\n**4. Was there an approved change?**\nCheck the change calendar and any endpoint rollout tickets for this host and date.\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Activity on the host right after the change (step 3) | **Escalate to L2** |\n| Standard user account performed the change | **Escalate to L2** -- implies privilege escalation |\n| Exclusion added for a user-writable path (Downloads, Temp, ProgramData) | **Escalate to L2** |\n| Documented endpoint rollout, matching host and window | Close, note the ticket |\n| Developer build exclusion, confirmed with the user | Close, raise a policy question separately |\n\n## Escalate with\n- Full `process.command_line` and what specifically was disabled or excluded\n- `host.name`, `user.name`, `process.parent.executable`\n- Everything found in step 3, with timestamps\n- Whether protection is currently on or still off",
+  "actions": []
+}

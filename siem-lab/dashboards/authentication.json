@@ -1,0 +1,752 @@
+{
+  "lens": [
+    {
+      "id": "siem-lab-authentication-p1",
+      "attributes": {
+        "title": "Basarisiz giris",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"failure\" | STATS olay = COUNT(*)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "olay",
+            "subtitle": ""
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"failure\" | STATS olay = COUNT(*)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-authentication-p2",
+      "attributes": {
+        "title": "Basarili giris",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"success\" | STATS olay = COUNT(*)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "olay",
+            "subtitle": ""
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"success\" | STATS olay = COUNT(*)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-authentication-p3",
+      "attributes": {
+        "title": "Hedeflenen hesap",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"failure\" | STATS hesap = COUNT_DISTINCT(user.name)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "hesap",
+                      "fieldName": "hesap",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "hesap",
+            "subtitle": ""
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"failure\" | STATS hesap = COUNT_DISTINCT(user.name)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-authentication-p4",
+      "attributes": {
+        "title": "Kaynak IP",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"failure\" | STATS kaynak = COUNT_DISTINCT(source.ip)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "kaynak",
+                      "fieldName": "kaynak",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "kaynak",
+            "subtitle": ""
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"failure\" | STATS kaynak = COUNT_DISTINCT(source.ip)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-authentication-p5",
+      "attributes": {
+        "title": "Giris denemeleri (sonuc)",
+        "visualizationType": "lnsXY",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" | STATS olay = COUNT(*) BY pencere = BUCKET(@timestamp, 50, ?_tstart, ?_tend), event.outcome"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "pencere",
+                      "fieldName": "pencere",
+                      "meta": {
+                        "type": "date"
+                      }
+                    },
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "event.outcome",
+                      "fieldName": "event.outcome",
+                      "meta": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "legend": {
+              "isVisible": true,
+              "position": "right"
+            },
+            "preferredSeriesType": "bar_stacked",
+            "valueLabels": "hide",
+            "layers": [
+              {
+                "layerId": "l1",
+                "layerType": "data",
+                "seriesType": "bar_stacked",
+                "xAccessor": "pencere",
+                "accessors": [
+                  "olay"
+                ],
+                "splitAccessor": "event.outcome"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" | STATS olay = COUNT(*) BY pencere = BUCKET(@timestamp, 50, ?_tstart, ?_tend), event.outcome"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-authentication-p6",
+      "attributes": {
+        "title": "ONEMLI: basarisiz -> basarili zinciri",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" | STATS fail = COUNT(*) WHERE event.outcome == \"failure\", succ = COUNT(*) WHERE event.outcome == \"success\", son = MAX(@timestamp) BY user.name, source.ip | WHERE fail >= 3 AND succ >= 1 | SORT fail DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "user.name",
+                      "fieldName": "user.name",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "source.ip",
+                      "fieldName": "source.ip",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "fail",
+                      "fieldName": "fail",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "succ",
+                      "fieldName": "succ",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "son",
+                      "fieldName": "son",
+                      "meta": {
+                        "type": "date"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "user.name"
+              },
+              {
+                "columnId": "source.ip"
+              },
+              {
+                "columnId": "fail"
+              },
+              {
+                "columnId": "succ"
+              },
+              {
+                "columnId": "son"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" | STATS fail = COUNT(*) WHERE event.outcome == \"failure\", succ = COUNT(*) WHERE event.outcome == \"success\", son = MAX(@timestamp) BY user.name, source.ip | WHERE fail >= 3 AND succ >= 1 | SORT fail DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-authentication-p7",
+      "attributes": {
+        "title": "SPRAYING ADAYI: cok hesaba az deneme",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"failure\" | STATS hesap = COUNT_DISTINCT(user.name), deneme = COUNT(*), hesaplar = VALUES(user.name) BY source.ip | WHERE hesap >= 3 | SORT hesap DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "source.ip",
+                      "fieldName": "source.ip",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "hesap",
+                      "fieldName": "hesap",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "deneme",
+                      "fieldName": "deneme",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "hesaplar",
+                      "fieldName": "hesaplar",
+                      "meta": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "source.ip"
+              },
+              {
+                "columnId": "hesap"
+              },
+              {
+                "columnId": "deneme"
+              },
+              {
+                "columnId": "hesaplar"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"failure\" | STATS hesap = COUNT_DISTINCT(user.name), deneme = COUNT(*), hesaplar = VALUES(user.name) BY source.ip | WHERE hesap >= 3 | SORT hesap DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-authentication-p8",
+      "attributes": {
+        "title": "Hesap bazinda basarisiz giris",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"failure\" | STATS deneme = COUNT(*), kaynak = COUNT_DISTINCT(source.ip) BY user.name | SORT deneme DESC | LIMIT 20"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "user.name",
+                      "fieldName": "user.name",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "deneme",
+                      "fieldName": "deneme",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "kaynak",
+                      "fieldName": "kaynak",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "user.name"
+              },
+              {
+                "columnId": "deneme"
+              },
+              {
+                "columnId": "kaynak"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"failure\" | STATS deneme = COUNT(*), kaynak = COUNT_DISTINCT(source.ip) BY user.name | SORT deneme DESC | LIMIT 20"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-authentication-p9",
+      "attributes": {
+        "title": "Hesap yayilimi (kac makinede)",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"success\" | STATS host = COUNT_DISTINCT(host.name), hostlar = VALUES(host.name) BY user.name | SORT host DESC | LIMIT 20"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "user.name",
+                      "fieldName": "user.name",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "host",
+                      "fieldName": "host",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "hostlar",
+                      "fieldName": "hostlar",
+                      "meta": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "user.name"
+              },
+              {
+                "columnId": "host"
+              },
+              {
+                "columnId": "hostlar"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND event.outcome == \"success\" | STATS host = COUNT_DISTINCT(host.name), hostlar = VALUES(host.name) BY user.name | SORT host DESC | LIMIT 20"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-authentication-p10",
+      "attributes": {
+        "title": "GEO: yurt disindan giris denemeleri",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND source.geo.country_iso_code IS NOT NULL | STATS deneme = COUNT(*), basarisiz = COUNT(*) WHERE event.outcome == \"failure\", basarili = COUNT(*) WHERE event.outcome == \"success\", hesap = COUNT_DISTINCT(user.name) BY source.geo.country_name, source.as.organization.name | SORT deneme DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "source.geo.country_name",
+                      "fieldName": "source.geo.country_name",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "source.as.organization.name",
+                      "fieldName": "source.as.organization.name",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "deneme",
+                      "fieldName": "deneme",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "basarisiz",
+                      "fieldName": "basarisiz",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "basarili",
+                      "fieldName": "basarili",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "hesap",
+                      "fieldName": "hesap",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "source.geo.country_name"
+              },
+              {
+                "columnId": "source.as.organization.name"
+              },
+              {
+                "columnId": "deneme"
+              },
+              {
+                "columnId": "basarisiz"
+              },
+              {
+                "columnId": "basarili"
+              },
+              {
+                "columnId": "hesap"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-winevent-*,logs-syslog-*,logs-other-* | WHERE event.category == \"authentication\" AND source.geo.country_iso_code IS NOT NULL | STATS deneme = COUNT(*), basarisiz = COUNT(*) WHERE event.outcome == \"failure\", basarili = COUNT(*) WHERE event.outcome == \"success\", hesap = COUNT_DISTINCT(user.name) BY source.geo.country_name, source.as.organization.name | SORT deneme DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    }
+  ],
+  "dashboard": {
+    "attributes": {
+      "title": "Kimlik Dogrulama",
+      "description": "Basarisiz girisler, brute force ve password spraying gostergeleri.",
+      "panelsJSON": "[{\"type\": \"lens\", \"panelIndex\": \"p1\", \"gridData\": {\"x\": 0, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p1\"}, \"panelRefName\": \"panel_p1\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Basarisiz giris\"}, {\"type\": \"lens\", \"panelIndex\": \"p2\", \"gridData\": {\"x\": 12, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p2\"}, \"panelRefName\": \"panel_p2\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Basarili giris\"}, {\"type\": \"lens\", \"panelIndex\": \"p3\", \"gridData\": {\"x\": 24, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p3\"}, \"panelRefName\": \"panel_p3\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Hedeflenen hesap\"}, {\"type\": \"lens\", \"panelIndex\": \"p4\", \"gridData\": {\"x\": 36, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p4\"}, \"panelRefName\": \"panel_p4\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Kaynak IP\"}, {\"type\": \"lens\", \"panelIndex\": \"p5\", \"gridData\": {\"x\": 0, \"y\": 8, \"w\": 48, \"h\": 14, \"i\": \"p5\"}, \"panelRefName\": \"panel_p5\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Giris denemeleri (sonuc)\"}, {\"type\": \"lens\", \"panelIndex\": \"p6\", \"gridData\": {\"x\": 0, \"y\": 22, \"w\": 26, \"h\": 16, \"i\": \"p6\"}, \"panelRefName\": \"panel_p6\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"ONEMLI: basarisiz -> basarili zinciri\"}, {\"type\": \"lens\", \"panelIndex\": \"p7\", \"gridData\": {\"x\": 26, \"y\": 22, \"w\": 22, \"h\": 16, \"i\": \"p7\"}, \"panelRefName\": \"panel_p7\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"SPRAYING ADAYI: cok hesaba az deneme\"}, {\"type\": \"lens\", \"panelIndex\": \"p8\", \"gridData\": {\"x\": 0, \"y\": 38, \"w\": 24, \"h\": 14, \"i\": \"p8\"}, \"panelRefName\": \"panel_p8\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Hesap bazinda basarisiz giris\"}, {\"type\": \"lens\", \"panelIndex\": \"p9\", \"gridData\": {\"x\": 24, \"y\": 38, \"w\": 24, \"h\": 14, \"i\": \"p9\"}, \"panelRefName\": \"panel_p9\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Hesap yayilimi (kac makinede)\"}, {\"type\": \"lens\", \"panelIndex\": \"p10\", \"gridData\": {\"x\": 0, \"y\": 52, \"w\": 48, \"h\": 15, \"i\": \"p10\"}, \"panelRefName\": \"panel_p10\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"GEO: yurt disindan giris denemeleri\"}]",
+      "optionsJSON": "{\"useMargins\": true, \"hidePanelTitles\": false}",
+      "timeRestore": false,
+      "version": 1,
+      "kibanaSavedObjectMeta": {
+        "searchSourceJSON": "{\"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+      }
+    },
+    "references": [
+      {
+        "name": "panel_p1",
+        "type": "lens",
+        "id": "siem-lab-authentication-p1"
+      },
+      {
+        "name": "panel_p2",
+        "type": "lens",
+        "id": "siem-lab-authentication-p2"
+      },
+      {
+        "name": "panel_p3",
+        "type": "lens",
+        "id": "siem-lab-authentication-p3"
+      },
+      {
+        "name": "panel_p4",
+        "type": "lens",
+        "id": "siem-lab-authentication-p4"
+      },
+      {
+        "name": "panel_p5",
+        "type": "lens",
+        "id": "siem-lab-authentication-p5"
+      },
+      {
+        "name": "panel_p6",
+        "type": "lens",
+        "id": "siem-lab-authentication-p6"
+      },
+      {
+        "name": "panel_p7",
+        "type": "lens",
+        "id": "siem-lab-authentication-p7"
+      },
+      {
+        "name": "panel_p8",
+        "type": "lens",
+        "id": "siem-lab-authentication-p8"
+      },
+      {
+        "name": "panel_p9",
+        "type": "lens",
+        "id": "siem-lab-authentication-p9"
+      },
+      {
+        "name": "panel_p10",
+        "type": "lens",
+        "id": "siem-lab-authentication-p10"
+      }
+    ]
+  }
+}

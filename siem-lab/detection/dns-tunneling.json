@@ -1,0 +1,81 @@
+{
+  "rule_id": "siem-lab-dns-tunneling",
+  "name": "Exfiltration - Possible DNS Tunneling",
+  "description": "A single host generated an unusually high number of DNS queries to many distinct subdomains of the same parent domain. DNS tunneling encodes data into the query name itself, which lets it pass through firewalls that block everything else. It is used both for command and control and for exfiltration.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-dns-*",
+    "logs-other-*"
+  ],
+  "query": "event.category: \"network\" and network.protocol: \"dns\" and dns.question.name: *",
+  "threshold": {
+    "field": [
+      "source.ip"
+    ],
+    "value": 20,
+    "cardinality": [
+      {
+        "field": "dns.question.name",
+        "value": 15
+      }
+    ]
+  },
+  "interval": "5m",
+  "from": "now-1200s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": [
+    "lab",
+    "mitre:t1048.003",
+    "mitre:t1071.004",
+    "tactic:exfiltration",
+    "tactic:command-and-control"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1048/003/",
+    "https://attack.mitre.org/techniques/T1071/004/"
+  ],
+  "false_positives": [
+    "Content delivery networks and antivirus reputation services generate many unique subdomain lookups by design. Identify the parent domain before escalating.",
+    "A DNS server or forwarder acting on behalf of many clients will always look like this. Exclude the resolver addresses.",
+    "Telemetry-heavy applications that encode identifiers into hostnames."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "source.ip",
+      "user.name",
+      "dns.question.name",
+      "observer.product"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0010",
+        "name": "Exfiltration",
+        "reference": "https://attack.mitre.org/tactics/TA0010/"
+      },
+      "technique": [
+        {
+          "id": "T1048",
+          "name": "Exfiltration Over Alternative Protocol",
+          "reference": "https://attack.mitre.org/techniques/T1048/",
+          "subtechnique": [
+            {
+              "id": "T1048.003",
+              "name": "Exfiltration Over Unencrypted Non-C2 Protocol",
+              "reference": "https://attack.mitre.org/techniques/T1048/003/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nA host is asking about hundreds of names that all belong to one domain. Legitimate DNS does not look like this from a single workstation. The query names themselves are carrying data.\n\n## Triage steps\n\n**1. Look at the query names.** This is the whole triage.\n```\nsource.ip: \"<SOURCE_IP>\" and network.protocol: \"dns\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE source.ip == \"<SOURCE_IP>\" AND network.protocol == \"dns\"\n| KEEP @timestamp, event.action, source.ip, user.name, dns.question.name, observer.product\n| SORT @timestamp DESC\n| LIMIT 100\n```\nRead the values of `dns.question.name`. Compare against what you expect:\n\n| What you see | Meaning |\n|---|---|\n| Long random strings under one parent (`a8f3d9e2b1c7.data.example.com`) | **Tunneling. Escalate.** |\n| Short readable names under a CDN or antivirus vendor domain | Normal, exclude the parent domain |\n| Many unrelated parent domains | Not tunneling -- probably a browser or a scanner |\n\n**2. Identify the parent domain.**\nStrip the leftmost label from several queries. If they all share one parent, look that domain up: when was it registered, who owns it? A recently registered domain with no legitimate purpose confirms it.\n\n**3. Is the source a workstation or a resolver?**\nIf `source.ip` is a DNS server or forwarder, it is aggregating queries for the whole network and this rule will always fire. Exclude it and re-run the query against the real clients.\n\n**4. Check the volume and pattern over time.**\nSteady queries continuing for hours, including outside working hours, indicate an automated process rather than a person browsing.\n\n**5. Look for what is being sent.**\n```\nhost.name: \"<HOSTNAME>\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\"\n| KEEP @timestamp, event.action, source.ip, user.name, dns.question.name, observer.product\n| SORT @timestamp DESC\n| LIMIT 100\n```\nLook for bulk file access or archive creation before the DNS activity started.\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Long random subdomains under a single parent (step 1) | **Escalate to L2** |\n| Parent domain recently registered or unknown (step 2) | **Escalate to L2** |\n| Data collection precedes the DNS activity (step 5) | **Escalate to L2** |\n| Source is a DNS resolver | Close, exclude the resolver address from the rule |\n| Parent is a known CDN or antivirus vendor | Close, exclude that parent domain |\n\n## Escalate with\n- `source.ip`, resolved hostname and `user.name`\n- **Ten example query names** -- L2 needs to see the encoding\n- The parent domain and its registration details\n- The time span and total query count\n- Anything found in step 5",
+  "actions": []
+}

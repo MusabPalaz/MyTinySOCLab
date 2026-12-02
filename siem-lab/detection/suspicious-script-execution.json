@@ -1,0 +1,88 @@
+{
+  "rule_id": "siem-lab-suspicious-script-execution",
+  "name": "Execution - Obfuscated Command Line or Script Host Abuse",
+  "description": "A command line was executed with hallmarks of malicious tooling: base64-encoded PowerShell, hidden windows, or a signed Windows binary being used to run remote code. This is the most common execution step after a phishing email is opened.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-winevent-*",
+    "logs-other-*"
+  ],
+  "query": "process.command_line: (*-enc* or *-EncodedCommand* or *hidden* or *-nop* or *FromBase64String* or *Invoke-Expression* or *DownloadString* or *DownloadFile* or *IEX*) or process.executable: (*mshta.exe or *regsvr32.exe or *wscript.exe or *cscript.exe)",
+  "threshold": {
+    "field": [
+      "host.name"
+    ],
+    "value": 1,
+    "cardinality": []
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "high",
+  "risk_score": 73,
+  "tags": [
+    "lab",
+    "mitre:t1059.001",
+    "mitre:t1218",
+    "tactic:execution",
+    "kind:lolbin"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1059/001/",
+    "https://attack.mitre.org/techniques/T1218/005/"
+  ],
+  "false_positives": [
+    "Software deployment and configuration management tools use encoded PowerShell legitimately. Confirm the parent process is the management agent and add it to exceptions.",
+    "Developers and administrators running one-liners. Check whether the account and host belong to IT.",
+    "Vendor installers that call rundll32 or regsvr32 during setup."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "host.name",
+      "user.name",
+      "process.command_line",
+      "process.parent.executable"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0002",
+        "name": "Execution",
+        "reference": "https://attack.mitre.org/tactics/TA0002/"
+      },
+      "technique": [
+        {
+          "id": "T1059",
+          "name": "Command and Scripting Interpreter",
+          "reference": "https://attack.mitre.org/techniques/T1059/",
+          "subtechnique": [
+            {
+              "id": "T1059.001",
+              "name": "PowerShell",
+              "reference": "https://attack.mitre.org/techniques/T1059/001/"
+            }
+          ]
+        },
+        {
+          "id": "T1218",
+          "name": "System Binary Proxy Execution",
+          "reference": "https://attack.mitre.org/techniques/T1218/",
+          "subtechnique": [
+            {
+              "id": "T1218.005",
+              "name": "Mshta",
+              "reference": "https://attack.mitre.org/techniques/T1218/005/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nSomeone ran code in a way designed not to be read. Encoding a command and hiding the window are choices; nobody does them by accident.\n\n## Triage steps\n\n**1. Check the parent process first.**\n`process.parent.executable`:\n- A deployment or management agent: likely legitimate, go to step 4.\n- An Office application (WINWORD, EXCEL, OUTLOOK): **escalate.** A document just ran code.\n- A browser, or a file under Downloads or Temp: **escalate.**\n\n**2. Decode the command if it is encoded.**\nIf you see `-enc` followed by a base64 blob, decode it. Do this in a text tool, never by running it. Look for URLs, IP addresses, or a second stage being fetched.\n\n**3. Look for a download.**\n`DownloadString`, `DownloadFile`, `Invoke-WebRequest` or a URL in the command line means a second stage was fetched. Note the URL and check whether the connection succeeded:\n```\nhost.name: \"<HOSTNAME>\" and event.category: (\"network\" or \"web\")\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\" AND event.category IN (\"network\", \"web\")\n| KEEP @timestamp, event.action, host.name, user.name, process.command_line, process.parent.executable\n| SORT @timestamp DESC\n| LIMIT 100\n```\n\n**4. Look for persistence right after.**\n```\nhost.name: \"<HOSTNAME>\" and (event.code: \"4698\" or process.command_line: *schtasks*)\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE host.name == \"<HOSTNAME>\" AND (event.code == \"4698\" OR process.command_line LIKE \"*schtasks*\")\n| KEEP @timestamp, event.action, host.name, user.name, process.command_line, process.parent.executable\n| SORT @timestamp DESC\n| LIMIT 100\n```\nA scheduled task created within minutes means the attacker intends to stay.\n\n**5. Is the user in IT?**\nAn administrator running a one-liner is different from a finance user whose Word document just launched PowerShell.\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Parent is an Office application or a browser | **Escalate to L2** |\n| A URL or download in the command line | **Escalate to L2**, include the URL |\n| Persistence created afterwards (step 4) | **Escalate to L2** |\n| Standard non-IT user | **Escalate to L2** |\n| Known management agent parent, matching deployment window | Close, request an exception for that agent |\n\n## Escalate with\n- Full `process.command_line`, and the decoded content if it was encoded\n- `host.name`, `user.name`, `process.parent.executable`\n- Any URL or IP found, and whether the connection succeeded\n- Any persistence found in step 4",
+  "actions": []
+}

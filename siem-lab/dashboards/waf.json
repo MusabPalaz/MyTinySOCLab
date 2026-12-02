@@ -1,0 +1,666 @@
+{
+  "lens": [
+    {
+      "id": "siem-lab-waf-p1",
+      "attributes": {
+        "title": "Engellenen istek",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-waf",
+                  "query": {
+                    "esql": "FROM logs-waf-* | WHERE event.outcome == \"failure\" | STATS istek = COUNT(*)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "istek",
+                      "fieldName": "istek",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "istek",
+            "subtitle": "arka uca hic ulasmadi"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-waf-* | WHERE event.outcome == \"failure\" | STATS istek = COUNT(*)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-waf",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-waf-p2",
+      "attributes": {
+        "title": "Farkli kaynak",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-waf",
+                  "query": {
+                    "esql": "FROM logs-waf-* | STATS kaynak = COUNT_DISTINCT(source.ip)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "kaynak",
+                      "fieldName": "kaynak",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "kaynak",
+            "subtitle": "kac ayri adres"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-waf-* | STATS kaynak = COUNT_DISTINCT(source.ip)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-waf",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-waf-p3",
+      "attributes": {
+        "title": "Tepe anomali puani",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-waf",
+                  "query": {
+                    "esql": "FROM logs-waf-* | STATS puan = MAX(waf.anomaly_score)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "puan",
+                      "fieldName": "puan",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "puan",
+            "subtitle": "esik 5 -- ustu engellenir"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-waf-* | STATS puan = MAX(waf.anomaly_score)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-waf",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-waf-p4",
+      "attributes": {
+        "title": "Tetiklenen CRS kurali",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-waf",
+                  "query": {
+                    "esql": "FROM logs-waf-* | STATS kural = COUNT_DISTINCT(rule.id)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "kural",
+                      "fieldName": "kural",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "kural",
+            "subtitle": "farkli kural sayisi"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-waf-* | STATS kural = COUNT_DISTINCT(rule.id)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-waf",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-waf-p5",
+      "attributes": {
+        "title": "Saldiri turu zaman serisi",
+        "visualizationType": "lnsXY",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-waf",
+                  "query": {
+                    "esql": "FROM logs-waf-* | STATS istek = COUNT(*) BY pencere = BUCKET(@timestamp, 50, ?_tstart, ?_tend), waf.attack_type"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "pencere",
+                      "fieldName": "pencere",
+                      "meta": {
+                        "type": "date"
+                      }
+                    },
+                    {
+                      "columnId": "istek",
+                      "fieldName": "istek",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "waf.attack_type",
+                      "fieldName": "waf.attack_type",
+                      "meta": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "legend": {
+              "isVisible": true,
+              "position": "right"
+            },
+            "preferredSeriesType": "bar_stacked",
+            "valueLabels": "hide",
+            "layers": [
+              {
+                "layerId": "l1",
+                "layerType": "data",
+                "seriesType": "bar_stacked",
+                "xAccessor": "pencere",
+                "accessors": [
+                  "istek"
+                ],
+                "splitAccessor": "waf.attack_type"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-waf-* | STATS istek = COUNT(*) BY pencere = BUCKET(@timestamp, 50, ?_tstart, ?_tend), waf.attack_type"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-waf",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-waf-p6",
+      "attributes": {
+        "title": "Saldiri turu dagilimi",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-waf",
+                  "query": {
+                    "esql": "FROM logs-waf-* | STATS istek = COUNT(*), ort_puan = ROUND(AVG(waf.anomaly_score), 1), kaynak = COUNT_DISTINCT(source.ip) BY waf.attack_type | SORT istek DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "waf.attack_type",
+                      "fieldName": "waf.attack_type",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "istek",
+                      "fieldName": "istek",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "ort_puan",
+                      "fieldName": "ort_puan",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "kaynak",
+                      "fieldName": "kaynak",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "waf.attack_type"
+              },
+              {
+                "columnId": "istek"
+              },
+              {
+                "columnId": "ort_puan"
+              },
+              {
+                "columnId": "kaynak"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-waf-* | STATS istek = COUNT(*), ort_puan = ROUND(AVG(waf.anomaly_score), 1), kaynak = COUNT_DISTINCT(source.ip) BY waf.attack_type | SORT istek DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-waf",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-waf-p7",
+      "attributes": {
+        "title": "TUNING: en cok tetiklenen CRS kurallari",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-waf",
+                  "query": {
+                    "esql": "FROM logs-waf-* | WHERE rule.id IS NOT NULL | STATS tetiklenme = COUNT(*), kaynak = COUNT_DISTINCT(source.ip), ornek_url = VALUES(url.path) BY rule.id, rule.name | SORT tetiklenme DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "rule.id",
+                      "fieldName": "rule.id",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "rule.name",
+                      "fieldName": "rule.name",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "tetiklenme",
+                      "fieldName": "tetiklenme",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "kaynak",
+                      "fieldName": "kaynak",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "ornek_url",
+                      "fieldName": "ornek_url",
+                      "meta": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "rule.id"
+              },
+              {
+                "columnId": "rule.name"
+              },
+              {
+                "columnId": "tetiklenme"
+              },
+              {
+                "columnId": "kaynak"
+              },
+              {
+                "columnId": "ornek_url"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-waf-* | WHERE rule.id IS NOT NULL | STATS tetiklenme = COUNT(*), kaynak = COUNT_DISTINCT(source.ip), ornek_url = VALUES(url.path) BY rule.id, rule.name | SORT tetiklenme DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-waf",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-waf-p8",
+      "attributes": {
+        "title": "Kaynak bazinda ozet",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-waf",
+                  "query": {
+                    "esql": "FROM logs-waf-* | STATS istek = COUNT(*), tur = COUNT_DISTINCT(waf.attack_type), tepe_puan = MAX(waf.anomaly_score), son = MAX(@timestamp) BY source.ip | SORT istek DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "source.ip",
+                      "fieldName": "source.ip",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "istek",
+                      "fieldName": "istek",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "tur",
+                      "fieldName": "tur",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "tepe_puan",
+                      "fieldName": "tepe_puan",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "son",
+                      "fieldName": "son",
+                      "meta": {
+                        "type": "date"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "source.ip"
+              },
+              {
+                "columnId": "istek"
+              },
+              {
+                "columnId": "tur"
+              },
+              {
+                "columnId": "tepe_puan"
+              },
+              {
+                "columnId": "son"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-waf-* | STATS istek = COUNT(*), tur = COUNT_DISTINCT(waf.attack_type), tepe_puan = MAX(waf.anomaly_score), son = MAX(@timestamp) BY source.ip | SORT istek DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-waf",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-waf-p9",
+      "attributes": {
+        "title": "En cok hedeflenen yollar",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-waf",
+                  "query": {
+                    "esql": "FROM logs-waf-* | WHERE url.path IS NOT NULL | STATS istek = COUNT(*), kaynak = COUNT_DISTINCT(source.ip) BY url.path | SORT istek DESC | LIMIT 15"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "url.path",
+                      "fieldName": "url.path",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "istek",
+                      "fieldName": "istek",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "kaynak",
+                      "fieldName": "kaynak",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "url.path"
+              },
+              {
+                "columnId": "istek"
+              },
+              {
+                "columnId": "kaynak"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-waf-* | WHERE url.path IS NOT NULL | STATS istek = COUNT(*), kaynak = COUNT_DISTINCT(source.ip) BY url.path | SORT istek DESC | LIMIT 15"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-waf",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    }
+  ],
+  "dashboard": {
+    "attributes": {
+      "title": "WAF - Web Uygulama Guvenligi",
+      "description": "OWASP CRS kural eslesmeleri: kim neyi denedi, engellendi mi, hangi kural tetikledi.",
+      "panelsJSON": "[{\"type\": \"lens\", \"panelIndex\": \"p1\", \"gridData\": {\"x\": 0, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p1\"}, \"panelRefName\": \"panel_p1\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Engellenen istek\"}, {\"type\": \"lens\", \"panelIndex\": \"p2\", \"gridData\": {\"x\": 12, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p2\"}, \"panelRefName\": \"panel_p2\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Farkli kaynak\"}, {\"type\": \"lens\", \"panelIndex\": \"p3\", \"gridData\": {\"x\": 24, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p3\"}, \"panelRefName\": \"panel_p3\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Tepe anomali puani\"}, {\"type\": \"lens\", \"panelIndex\": \"p4\", \"gridData\": {\"x\": 36, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p4\"}, \"panelRefName\": \"panel_p4\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Tetiklenen CRS kurali\"}, {\"type\": \"lens\", \"panelIndex\": \"p5\", \"gridData\": {\"x\": 0, \"y\": 8, \"w\": 48, \"h\": 14, \"i\": \"p5\"}, \"panelRefName\": \"panel_p5\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Saldiri turu zaman serisi\"}, {\"type\": \"lens\", \"panelIndex\": \"p6\", \"gridData\": {\"x\": 0, \"y\": 22, \"w\": 24, \"h\": 15, \"i\": \"p6\"}, \"panelRefName\": \"panel_p6\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Saldiri turu dagilimi\"}, {\"type\": \"lens\", \"panelIndex\": \"p7\", \"gridData\": {\"x\": 24, \"y\": 22, \"w\": 24, \"h\": 15, \"i\": \"p7\"}, \"panelRefName\": \"panel_p7\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"TUNING: en cok tetiklenen CRS kurallari\"}, {\"type\": \"lens\", \"panelIndex\": \"p8\", \"gridData\": {\"x\": 0, \"y\": 37, \"w\": 24, \"h\": 14, \"i\": \"p8\"}, \"panelRefName\": \"panel_p8\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Kaynak bazinda ozet\"}, {\"type\": \"lens\", \"panelIndex\": \"p9\", \"gridData\": {\"x\": 24, \"y\": 37, \"w\": 24, \"h\": 14, \"i\": \"p9\"}, \"panelRefName\": \"panel_p9\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"En cok hedeflenen yollar\"}]",
+      "optionsJSON": "{\"useMargins\": true, \"hidePanelTitles\": false}",
+      "timeRestore": false,
+      "version": 1,
+      "kibanaSavedObjectMeta": {
+        "searchSourceJSON": "{\"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+      }
+    },
+    "references": [
+      {
+        "name": "panel_p1",
+        "type": "lens",
+        "id": "siem-lab-waf-p1"
+      },
+      {
+        "name": "panel_p2",
+        "type": "lens",
+        "id": "siem-lab-waf-p2"
+      },
+      {
+        "name": "panel_p3",
+        "type": "lens",
+        "id": "siem-lab-waf-p3"
+      },
+      {
+        "name": "panel_p4",
+        "type": "lens",
+        "id": "siem-lab-waf-p4"
+      },
+      {
+        "name": "panel_p5",
+        "type": "lens",
+        "id": "siem-lab-waf-p5"
+      },
+      {
+        "name": "panel_p6",
+        "type": "lens",
+        "id": "siem-lab-waf-p6"
+      },
+      {
+        "name": "panel_p7",
+        "type": "lens",
+        "id": "siem-lab-waf-p7"
+      },
+      {
+        "name": "panel_p8",
+        "type": "lens",
+        "id": "siem-lab-waf-p8"
+      },
+      {
+        "name": "panel_p9",
+        "type": "lens",
+        "id": "siem-lab-waf-p9"
+      }
+    ]
+  }
+}

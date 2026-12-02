@@ -1,0 +1,80 @@
+{
+  "rule_id": "siem-lab-ddos-volumetric-flood",
+  "name": "Availability - Volumetric Flood Against a Public Service",
+  "description": "A published service received a very high volume of connection attempts from many source addresses in a short window, or the perimeter device raised a denial-of-service anomaly. The goal is to exhaust the service rather than to break into it.",
+  "enabled": true,
+  "type": "threshold",
+  "language": "kuery",
+  "index": [
+    "logs-fortigate-*",
+    "logs-other-*"
+  ],
+  "query": "event.category: (\"network\" or \"intrusion_detection\") and (rule.name: (*Flood* or *DoS* or *DDoS* or *SYN*) or event.outcome: \"failure\")",
+  "threshold": {
+    "field": [
+      "destination.ip"
+    ],
+    "value": 100,
+    "cardinality": [
+      {
+        "field": "source.ip",
+        "value": 10
+      }
+    ]
+  },
+  "interval": "1m",
+  "from": "now-360s",
+  "to": "now",
+  "max_signals": 100,
+  "severity": "medium",
+  "risk_score": 47,
+  "tags": [
+    "lab",
+    "mitre:t1498.001",
+    "tactic:impact",
+    "kind:availability"
+  ],
+  "references": [
+    "https://attack.mitre.org/techniques/T1498/001/",
+    "https://attack.mitre.org/techniques/T1499/"
+  ],
+  "false_positives": [
+    "A legitimate traffic spike: a product launch, a marketing campaign, or a news mention. Traffic will come from many countries but behave like real users.",
+    "A load test run by the application team. Check the change calendar.",
+    "A misconfigured client or mobile application retrying in a loop after a deployment."
+  ],
+  "investigation_fields": {
+    "field_names": [
+      "destination.ip",
+      "source.ip",
+      "destination.port",
+      "rule.name"
+    ]
+  },
+  "threat": [
+    {
+      "framework": "MITRE ATT&CK",
+      "tactic": {
+        "id": "TA0040",
+        "name": "Impact",
+        "reference": "https://attack.mitre.org/tactics/TA0040/"
+      },
+      "technique": [
+        {
+          "id": "T1498",
+          "name": "Network Denial of Service",
+          "reference": "https://attack.mitre.org/techniques/T1498/",
+          "subtechnique": [
+            {
+              "id": "T1498.001",
+              "name": "Direct Network Flood",
+              "reference": "https://attack.mitre.org/techniques/T1498/001/"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "## What this means\nA service is being buried in traffic. Unlike most alerts, the impact is happening now and users are likely already noticing.\n\n**Notify the service owner while you triage.** They may be looking at an outage without knowing the cause.\n\n## Triage steps\n\n**1. What is being targeted?**\n`destination.ip` and `destination.port` in the alert. Identify the service and its business criticality. A public web front end and an internal test server are different conversations.\n\n**2. Is the service still up?**\n```\ndestination.ip: \"<TARGET_IP>\" and event.outcome: \"success\"\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE destination.ip == \"<TARGET_IP>\" AND event.outcome == \"success\"\n| KEEP @timestamp, event.action, destination.ip, source.ip, destination.port, rule.name\n| SORT @timestamp DESC\n| LIMIT 100\n```\nCompare the last few minutes against an hour ago. If successful connections have collapsed, the attack is working.\n\nAlso check the response codes on the front end:\n```\ndestination.ip: \"<TARGET_IP>\" and http.response.status_code >= 500\n```\nAyni filtrenin ES|QL karsiligi (Discover -> ES|QL):\n```\nFROM logs-security-*\n| WHERE destination.ip == \"<TARGET_IP>\" AND http.response.status_code >= 500\n| KEEP @timestamp, event.action, destination.ip, source.ip, destination.port, rule.name\n| SORT @timestamp DESC\n| LIMIT 100\n```\nA rise in 502, 503 and 504 means the service is failing under load.\n\n**3. How many sources?**\nMany distinct `source.ip` values means distributed -- blocking individual addresses will not work. A handful of addresses can be blocked at the perimeter immediately.\n\n**4. Is it really an attack?**\nLook at whether the traffic completes. Real users complete requests; a flood does not. If most connections are blocked or never complete, it is an attack rather than a traffic spike.\n\n**5. Check the change calendar.**\nA scheduled load test explains everything. So does a marketing campaign launched an hour ago.\n\n## Decide\n\n| Finding | Action |\n|---|---|\n| Service degraded or down (step 2) | **Escalate to L2 and the network team now** |\n| Distributed across many sources against a critical service | **Escalate to L2** |\n| Small number of sources | Escalate to the network team with the list for blocking |\n| Scheduled load test, matching window and target | Close, note the ticket |\n| Traffic completes normally, matches a campaign | Close as a legitimate spike, inform capacity planning |\n\n## Escalate with\n- `destination.ip`, the service name and its owner\n- Whether the service is currently degraded, with the evidence from step 2\n- Number of distinct source addresses and the top talkers\n- `destination.port` and the traffic type\n- Whether the volume is rising or falling",
+  "actions": []
+}

@@ -1,0 +1,744 @@
+{
+  "lens": [
+    {
+      "id": "siem-lab-eps-p1",
+      "attributes": {
+        "title": "Ortalama EPS",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | STATS c = COUNT(*) | EVAL eps = ROUND(c * 1.0 / DATE_DIFF(\"seconds\", ?_tstart, ?_tend), 3) | KEEP eps"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "eps",
+                      "fieldName": "eps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "eps",
+            "subtitle": "secili aralik / bosluklar dahil"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | STATS c = COUNT(*) | EVAL eps = ROUND(c * 1.0 / DATE_DIFF(\"seconds\", ?_tstart, ?_tend), 3) | KEEP eps"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-eps-p2",
+      "attributes": {
+        "title": "Tepe EPS",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | STATS c = COUNT(*) BY dk = BUCKET(@timestamp, 1 minute) | STATS eps = ROUND(MAX(c)/60.0, 2)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "eps",
+                      "fieldName": "eps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "eps",
+            "subtitle": "en yogun 1 dakika"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | STATS c = COUNT(*) BY dk = BUCKET(@timestamp, 1 minute) | STATS eps = ROUND(MAX(c)/60.0, 2)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-eps-p3",
+      "attributes": {
+        "title": "Toplam olay",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | STATS olay = COUNT(*)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "olay",
+            "subtitle": "secili aralikta"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | STATS olay = COUNT(*)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-eps-p4",
+      "attributes": {
+        "title": "Gunluk olay",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | STATS c = COUNT(*) | EVAL gunluk = ROUND(c * 86400.0 / DATE_DIFF(\"seconds\", ?_tstart, ?_tend), 0) | KEEP gunluk"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "gunluk",
+                      "fieldName": "gunluk",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "gunluk",
+            "subtitle": "lisans boyutlandirmasi"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | STATS c = COUNT(*) | EVAL gunluk = ROUND(c * 86400.0 / DATE_DIFF(\"seconds\", ?_tstart, ?_tend), 0) | KEEP gunluk"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-eps-p5",
+      "attributes": {
+        "title": "Aktif dakika EPS",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | STATS c = COUNT(*) BY dk = BUCKET(@timestamp, 1 minute) | STATS eps = ROUND(AVG(c)/60.0, 3)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "eps",
+                      "fieldName": "eps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "eps",
+            "subtitle": "sadece log gelen dakikalar"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | STATS c = COUNT(*) BY dk = BUCKET(@timestamp, 1 minute) | STATS eps = ROUND(AVG(c)/60.0, 3)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-eps-p6",
+      "attributes": {
+        "title": "p95 EPS",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | STATS c = COUNT(*) BY dk = BUCKET(@timestamp, 1 minute) | STATS eps = ROUND(PERCENTILE(c, 95)/60.0, 2)"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "eps",
+                      "fieldName": "eps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "eps",
+            "subtitle": "dakikalarin %95'i bunun altinda"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | STATS c = COUNT(*) BY dk = BUCKET(@timestamp, 1 minute) | STATS eps = ROUND(PERCENTILE(c, 95)/60.0, 2)"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-eps-p7",
+      "attributes": {
+        "title": "Son log (dk once)",
+        "visualizationType": "lnsMetric",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | STATS son = MAX(@timestamp) | EVAL gecikme_dk = ROUND(DATE_DIFF(\"minutes\", son, NOW()) * 1.0, 1) | KEEP gecikme_dk"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "gecikme_dk",
+                      "fieldName": "gecikme_dk",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "metricAccessor": "gecikme_dk",
+            "subtitle": "buyurse besleme durmus demektir"
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | STATS son = MAX(@timestamp) | EVAL gecikme_dk = ROUND(DATE_DIFF(\"minutes\", son, NOW()) * 1.0, 1) | KEEP gecikme_dk"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-eps-p8",
+      "attributes": {
+        "title": "EPS zaman serisi (ortalama / tepe)",
+        "visualizationType": "lnsXY",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | STATS c = COUNT(*) BY dk = BUCKET(@timestamp, 1 minute) | EVAL eps = c / 60.0 | STATS ort_eps = ROUND(AVG(eps), 3), tepe_eps = ROUND(MAX(eps), 2) BY pencere = BUCKET(dk, 50, ?_tstart, ?_tend) | SORT pencere ASC"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "pencere",
+                      "fieldName": "pencere",
+                      "meta": {
+                        "type": "date"
+                      }
+                    },
+                    {
+                      "columnId": "ort_eps",
+                      "fieldName": "ort_eps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "tepe_eps",
+                      "fieldName": "tepe_eps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "legend": {
+              "isVisible": true,
+              "position": "right"
+            },
+            "preferredSeriesType": "line",
+            "valueLabels": "hide",
+            "layers": [
+              {
+                "layerId": "l1",
+                "layerType": "data",
+                "seriesType": "line",
+                "xAccessor": "pencere",
+                "accessors": [
+                  "ort_eps",
+                  "tepe_eps"
+                ]
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | STATS c = COUNT(*) BY dk = BUCKET(@timestamp, 1 minute) | EVAL eps = c / 60.0 | STATS ort_eps = ROUND(AVG(eps), 3), tepe_eps = ROUND(MAX(eps), 2) BY pencere = BUCKET(dk, 50, ?_tstart, ?_tend) | SORT pencere ASC"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-eps-p9",
+      "attributes": {
+        "title": "Kaynak bazinda EPS",
+        "visualizationType": "lnsXY",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | STATS c = COUNT(*) BY dk = BUCKET(@timestamp, 1 minute), event.dataset | EVAL eps = c / 60.0 | STATS eps = ROUND(AVG(eps), 3) BY pencere = BUCKET(dk, 50, ?_tstart, ?_tend), event.dataset | SORT pencere ASC"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "pencere",
+                      "fieldName": "pencere",
+                      "meta": {
+                        "type": "date"
+                      }
+                    },
+                    {
+                      "columnId": "eps",
+                      "fieldName": "eps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "event.dataset",
+                      "fieldName": "event.dataset",
+                      "meta": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "legend": {
+              "isVisible": true,
+              "position": "right"
+            },
+            "preferredSeriesType": "bar_stacked",
+            "valueLabels": "hide",
+            "layers": [
+              {
+                "layerId": "l1",
+                "layerType": "data",
+                "seriesType": "bar_stacked",
+                "xAccessor": "pencere",
+                "accessors": [
+                  "eps"
+                ],
+                "splitAccessor": "event.dataset"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | STATS c = COUNT(*) BY dk = BUCKET(@timestamp, 1 minute), event.dataset | EVAL eps = c / 60.0 | STATS eps = ROUND(AVG(eps), 3) BY pencere = BUCKET(dk, 50, ?_tstart, ?_tend), event.dataset | SORT pencere ASC"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-eps-p10",
+      "attributes": {
+        "title": "Kaynak bazinda EPS ozeti",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | STATS c = COUNT(*) BY dk = BUCKET(@timestamp, 1 minute), event.dataset | STATS olay = SUM(c), ort_eps = ROUND(AVG(c)/60.0, 3), tepe_eps = ROUND(MAX(c)/60.0, 2), dakika = COUNT(*) BY event.dataset | SORT olay DESC"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "event.dataset",
+                      "fieldName": "event.dataset",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "ort_eps",
+                      "fieldName": "ort_eps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "tepe_eps",
+                      "fieldName": "tepe_eps",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "dakika",
+                      "fieldName": "dakika",
+                      "meta": {
+                        "type": "number"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "event.dataset"
+              },
+              {
+                "columnId": "olay"
+              },
+              {
+                "columnId": "ort_eps"
+              },
+              {
+                "columnId": "tepe_eps"
+              },
+              {
+                "columnId": "dakika"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | STATS c = COUNT(*) BY dk = BUCKET(@timestamp, 1 minute), event.dataset | STATS olay = SUM(c), ort_eps = ROUND(AVG(c)/60.0, 3), tepe_eps = ROUND(MAX(c)/60.0, 2), dakika = COUNT(*) BY event.dataset | SORT olay DESC"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    },
+    {
+      "id": "siem-lab-eps-p11",
+      "attributes": {
+        "title": "KOR NOKTA: kaynak sessizligi",
+        "visualizationType": "lnsDatatable",
+        "state": {
+          "datasourceStates": {
+            "textBased": {
+              "layers": {
+                "l1": {
+                  "index": "siem-tum-kaynaklar",
+                  "query": {
+                    "esql": "FROM logs-security-* | STATS olay = COUNT(*), son = MAX(@timestamp) BY event.dataset, observer.product | EVAL sessiz_dk = ROUND(DATE_DIFF(\"minutes\", son, NOW()) * 1.0, 0) | SORT sessiz_dk DESC"
+                  },
+                  "columns": [
+                    {
+                      "columnId": "event.dataset",
+                      "fieldName": "event.dataset",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "observer.product",
+                      "fieldName": "observer.product",
+                      "meta": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "columnId": "sessiz_dk",
+                      "fieldName": "sessiz_dk",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "olay",
+                      "fieldName": "olay",
+                      "meta": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "columnId": "son",
+                      "fieldName": "son",
+                      "meta": {
+                        "type": "date"
+                      }
+                    }
+                  ],
+                  "timeField": "@timestamp"
+                }
+              }
+            }
+          },
+          "visualization": {
+            "layerId": "l1",
+            "layerType": "data",
+            "columns": [
+              {
+                "columnId": "event.dataset"
+              },
+              {
+                "columnId": "observer.product"
+              },
+              {
+                "columnId": "sessiz_dk"
+              },
+              {
+                "columnId": "olay"
+              },
+              {
+                "columnId": "son"
+              }
+            ]
+          },
+          "filters": [],
+          "query": {
+            "esql": "FROM logs-security-* | STATS olay = COUNT(*), son = MAX(@timestamp) BY event.dataset, observer.product | EVAL sessiz_dk = ROUND(DATE_DIFF(\"minutes\", son, NOW()) * 1.0, 0) | SORT sessiz_dk DESC"
+          }
+        }
+      },
+      "references": [
+        {
+          "type": "index-pattern",
+          "id": "siem-tum-kaynaklar",
+          "name": "textBasedLanguages-datasource-layer-l1"
+        }
+      ]
+    }
+  ],
+  "dashboard": {
+    "attributes": {
+      "title": "SIEM Performans - EPS",
+      "description": "Saniyede kac olay isleniyor: ortalama, tepe, p95 ve kaynak bazinda dagilim. Kapasite planlamasi ve kor nokta tespiti icin.",
+      "panelsJSON": "[{\"type\": \"lens\", \"panelIndex\": \"p1\", \"gridData\": {\"x\": 0, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p1\"}, \"panelRefName\": \"panel_p1\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Ortalama EPS\"}, {\"type\": \"lens\", \"panelIndex\": \"p2\", \"gridData\": {\"x\": 12, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p2\"}, \"panelRefName\": \"panel_p2\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Tepe EPS\"}, {\"type\": \"lens\", \"panelIndex\": \"p3\", \"gridData\": {\"x\": 24, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p3\"}, \"panelRefName\": \"panel_p3\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Toplam olay\"}, {\"type\": \"lens\", \"panelIndex\": \"p4\", \"gridData\": {\"x\": 36, \"y\": 0, \"w\": 12, \"h\": 8, \"i\": \"p4\"}, \"panelRefName\": \"panel_p4\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Gunluk olay\"}, {\"type\": \"lens\", \"panelIndex\": \"p5\", \"gridData\": {\"x\": 0, \"y\": 8, \"w\": 16, \"h\": 7, \"i\": \"p5\"}, \"panelRefName\": \"panel_p5\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Aktif dakika EPS\"}, {\"type\": \"lens\", \"panelIndex\": \"p6\", \"gridData\": {\"x\": 16, \"y\": 8, \"w\": 16, \"h\": 7, \"i\": \"p6\"}, \"panelRefName\": \"panel_p6\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"p95 EPS\"}, {\"type\": \"lens\", \"panelIndex\": \"p7\", \"gridData\": {\"x\": 32, \"y\": 8, \"w\": 16, \"h\": 7, \"i\": \"p7\"}, \"panelRefName\": \"panel_p7\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Son log (dk once)\"}, {\"type\": \"lens\", \"panelIndex\": \"p8\", \"gridData\": {\"x\": 0, \"y\": 15, \"w\": 48, \"h\": 14, \"i\": \"p8\"}, \"panelRefName\": \"panel_p8\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"EPS zaman serisi (ortalama / tepe)\"}, {\"type\": \"lens\", \"panelIndex\": \"p9\", \"gridData\": {\"x\": 0, \"y\": 29, \"w\": 48, \"h\": 14, \"i\": \"p9\"}, \"panelRefName\": \"panel_p9\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Kaynak bazinda EPS\"}, {\"type\": \"lens\", \"panelIndex\": \"p10\", \"gridData\": {\"x\": 0, \"y\": 43, \"w\": 26, \"h\": 15, \"i\": \"p10\"}, \"panelRefName\": \"panel_p10\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"Kaynak bazinda EPS ozeti\"}, {\"type\": \"lens\", \"panelIndex\": \"p11\", \"gridData\": {\"x\": 26, \"y\": 43, \"w\": 22, \"h\": 15, \"i\": \"p11\"}, \"panelRefName\": \"panel_p11\", \"embeddableConfig\": {\"enhancements\": {}}, \"title\": \"KOR NOKTA: kaynak sessizligi\"}]",
+      "optionsJSON": "{\"useMargins\": true, \"hidePanelTitles\": false}",
+      "timeRestore": false,
+      "version": 1,
+      "kibanaSavedObjectMeta": {
+        "searchSourceJSON": "{\"query\": {\"query\": \"\", \"language\": \"kuery\"}, \"filter\": []}"
+      }
+    },
+    "references": [
+      {
+        "name": "panel_p1",
+        "type": "lens",
+        "id": "siem-lab-eps-p1"
+      },
+      {
+        "name": "panel_p2",
+        "type": "lens",
+        "id": "siem-lab-eps-p2"
+      },
+      {
+        "name": "panel_p3",
+        "type": "lens",
+        "id": "siem-lab-eps-p3"
+      },
+      {
+        "name": "panel_p4",
+        "type": "lens",
+        "id": "siem-lab-eps-p4"
+      },
+      {
+        "name": "panel_p5",
+        "type": "lens",
+        "id": "siem-lab-eps-p5"
+      },
+      {
+        "name": "panel_p6",
+        "type": "lens",
+        "id": "siem-lab-eps-p6"
+      },
+      {
+        "name": "panel_p7",
+        "type": "lens",
+        "id": "siem-lab-eps-p7"
+      },
+      {
+        "name": "panel_p8",
+        "type": "lens",
+        "id": "siem-lab-eps-p8"
+      },
+      {
+        "name": "panel_p9",
+        "type": "lens",
+        "id": "siem-lab-eps-p9"
+      },
+      {
+        "name": "panel_p10",
+        "type": "lens",
+        "id": "siem-lab-eps-p10"
+      },
+      {
+        "name": "panel_p11",
+        "type": "lens",
+        "id": "siem-lab-eps-p11"
+      }
+    ]
+  }
+}
