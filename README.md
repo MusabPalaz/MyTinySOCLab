@@ -41,8 +41,11 @@ case olarak kaydediyor. Girilen her observable (IP, hash, domain, e-posta) tek
 bir kez tutuluyor ve aynı indicator başka bir case'te göründüğü anda iki case
 otomatik olarak birbirine bağlanıyor. Tasarım hedefi, TheHive'ın işe yarayan
 çekirdeğini kurulum ve kullanım yükü olmadan sunmak. Bu laboratuvarda SIEM'in
-ürettiği her alert BlackTicket'a case olarak düşüyor, analistler de Keycloak
-üzerinden SSO ile giriş yapıyor.
+ürettiği her alert BlackTicket'ın Alert Queue'suna düşüyor, analist case'i
+oradan açıyor. Analistler BlackTicket'a Keycloak üzerinden SSO ile giriş
+yapıyor. Nasıl çalıştığını aşağıda,
+[Alert'ten case'e](#alertten-casee-blackticketta-inceleme) bölümünde ekran
+görüntüleriyle gösterdim.
 
 **BlackEngine** gerçekçi sentetik loglar ve saldırı senaryoları üreten log
 motorum. FortiGate, Windows ve Sysmon, Linux, DNS ve Squid logları onun
@@ -217,10 +220,10 @@ ona göre yapılır, ve feed'lerden biri durduğunda ilk orada fark edilir.
 
 Bir alert ekranda kalırsa işe yaramaz. İki yol kurdum:
 
-* **BlackTicket:** Her alert otomatik olarak BlackTicket'a case olarak düşüyor.
-  MITRE etiketleri ve ilgili IP, host ve kullanıcı bilgileri de birlikte
-  taşınıyor. Aynı alert iki kez gelse bile ikinci bir case açılmıyor
-  (deduplication).
+* **BlackTicket:** Her alert otomatik olarak BlackTicket'ın Alert Queue'suna
+  düşüyor. MITRE etiketleri ve ilgili IP, host ve kullanıcı bilgileri de
+  birlikte taşınıyor. Aynı alert iki kez gelse bile kuyruğa ikinci kez
+  girmiyor (deduplication).
 * **E-posta:** High ve critical severity alert'ler bir digest e-postayla
   gidiyor.
 
@@ -239,6 +242,64 @@ gönderilen her maili yakalayıp tarayıcıda gösteriyor, hiçbir mail dışar�
 lisans istiyor. Ama alert verisi ücretsiz lisansta da erişilebilir durumda.
 Ben alert'leri kendim okuyup gönderdim. Sonuç aynı, sadece işi Kibana yerine
 küçük bir Python scripti yapıyor.
+
+#### Alert'ten case'e: BlackTicket'ta inceleme
+
+Elastic'in ürettiği her alert BlackTicket'ın Alert Queue ekranına düşüyor.
+Analist her alert için üç yoldan birini seçiyor: yeni bir case açmak (Open
+case), alert'i mevcut bir case'e eklemek (Merge) ya da yok saymak (Ignore).
+
+![BlackTicket Alert Queue](docs/img/blackticket-alerts.png)
+
+Aşağıdakiler Elastic alert'lerinden açılmış case'ler. Her biri, onu üreten
+detection rule'un adını taşıyor:
+
+![Elastic alert'lerinden açılmış case'ler](docs/img/blackticket-cases.png)
+
+Bir case'in nasıl incelendiğini Password Spraying case'i üzerinden adım adım
+göstereyim.
+
+**Overview.** Case açılırken alert'in özeti otomatik olarak geliyor:
+threshold'u aşan source IP, event sayısı, risk skoru ve Kibana'daki alert'e
+giden bağlantı. MITRE eşlemesi (T1110 Brute Force ve T1110.003 Password
+Spraying) de Elastic'ten taşınıyor.
+
+![Case overview](docs/img/blackticket-case-overview.png)
+
+**Tasks.** Case'e uyan IR playbook'u task olarak ekleniyor. Her task analiste
+bir soru soruyor: hangi loglar incelendi, alert true positive mi false
+positive mi, başka hangi host ya da hesaplar etkilendi? Analistin cevapları,
+kimin ne zaman yazdığıyla birlikte task'ın altında duruyor.
+
+![Playbook task'ları](docs/img/blackticket-case-tasks.png)
+
+**Observables.** Case'teki IP'ler ve kullanıcı adları observable olarak
+tutuluyor. `185.220.101.4` adresinin 4 farklı case'te görüldüğü burada hemen
+fark ediliyor ve BlackTicket bu case'leri otomatik olarak birbirine bağlıyor.
+Bir mail header'ını ya da bir SIEM satırını yapıştırmak da yetiyor;
+indicator'lar defanged yazılmış olsalar bile otomatik ayıklanıyor.
+
+![Observables](docs/img/blackticket-case-observables.png)
+
+**Attack Map.** Bu case ve bağlantılı case'ler MITRE ATT&CK kill chain
+üzerinde birlikte görünüyor. Saldırının hangi aşamaya kadar ilerlediği ve
+sırada hangi tekniklerin gelebileceği tek ekranda.
+
+![Attack Map](docs/img/blackticket-attack-map.png)
+
+**Timeline.** Case üzerinde yapılan her şey sırayla kaydediliyor: case'in
+açılması, task'ların eklenmesi, atama, bağlanan case'ler ve verilen cevaplar.
+
+![Timeline](docs/img/blackticket-timeline.png)
+
+**Case yazmak.** Her case bir alert'ten doğmak zorunda değil; analist bir
+olayı elle de kaydedebiliyor. Aşağıdaki formu örnek bilgilerle doldurdum: WAF'ın
+yakaladığı çok yönlü bir tarama. Açıklamaya bir IP yazıldığı anda sağdaki Case
+Radar devreye giriyor ve bu adresin Password Spraying case'inde zaten
+görüldüğünü, case daha açılmadan "possible duplicate" olarak haber veriyor.
+Böylece analist aynı olay için ikinci bir case açmadan önce uyarılmış oluyor.
+
+![Yeni case formu ve Case Radar](docs/img/blackticket-new-case.png)
 
 ### 8. Kimin neyi göreceğini belirlemek
 
