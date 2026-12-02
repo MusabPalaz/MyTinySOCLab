@@ -2,13 +2,13 @@
 
 **Açık kaynak araçlarla kurulmuş küçük bir SOC laboratuvarı**
 
-Bu repo, tek bir bilgisayarda sıfırdan kurduğumuz ve uçtan uca çalışan bir
+Bu repo, tek bir bilgisayarda sıfırdan kurduğum ve uçtan uca çalışan bir
 güvenlik izleme laboratuvarının hikâyesi. Bir güvenlik operasyon merkezinin
-(SOC) arkasında neler döndüğünü kendi ellerimizle kurarak öğrenmek istedik:
+(SOC) arkasında neler döndüğünü kendi ellerimle kurarak öğrenmek istedim:
 loglar nereden gelir, nasıl tek bir dile çevrilir, bir saldırı nasıl yakalanır,
 alarm doğru kişiye nasıl ulaşır?
 
-Kullandığımız her araç açık kaynak. Ticari bir lisansa hiç ihtiyaç duymadık.
+Altyapıda kullandığım her araç açık kaynak. Ticari bir lisansa hiç ihtiyaç duymadım.
 
 ![SOC genel bakış panosu](docs/img/soc-overview.png)
 
@@ -23,15 +23,36 @@ Kullandığımız her araç açık kaynak. Ticari bir lisansa hiç ihtiyaç duym
 | Görselleştirme | 7 pano, toplam 70 panel |
 | Kimlik | Keycloak ile tek oturum açma (SSO) ve 6 rol |
 | Web güvenliği | nginx, ModSecurity ve OWASP Core Rule Set |
-| Bildirim | Ticket sistemi entegrasyonu ve özet e-posta |
+| Vaka yönetimi | BlackTicket entegrasyonu ve özet e-posta |
+| Log üretimi | BlackEngine ile sentetik loglar ve saldırı senaryoları |
 
-Bir şeyi kurmakla yetinmedik, her adımda **ölçtük**. Bu belgede gördüğün her
+Bir şeyi kurmakla yetinmedim, her adımda **ölçtüm**. Bu belgede gördüğün her
 sayı sistemden çekildi.
+
+## Laboratuvardaki kendi araçlarım
+
+Laboratuvarın iki ucunda kendi geliştirdiğim iki araç çalışıyor: biri logları
+üretiyor, diğeri alarmları vakaya dönüştürüyor.
+
+**[BlackTicket](https://github.com/MusabPalaz/BlackTicket)** bir SOC vaka ve
+IOC korelasyon platformu. Analist üzerinde çalıştığı olayları vaka olarak
+kaydediyor. Girilen her gözlemlenebilir (IP, hash, alan adı, e-posta) tek bir
+kez tutuluyor ve aynı gösterge başka bir vakada göründüğü anda iki vaka
+otomatik olarak birbirine bağlanıyor. Tasarım hedefi, TheHive'ın işe yarayan
+çekirdeğini kurulum ve kullanım yükü olmadan sunmak. Bu laboratuvarda SIEM'in
+ürettiği her alarm BlackTicket'a vaka olarak düşüyor, analistler de Keycloak
+üzerinden tek oturumla giriş yapıyor.
+
+**BlackEngine** gerçekçi sentetik loglar ve saldırı senaryoları üreten log
+motorum. FortiGate, Windows ve Sysmon, Linux, DNS ve Squid logları onun
+çıktısı. Her saldırı senaryosu, hangi olayın saldırıya ait olduğunu gösteren
+bir doğruluk kaydıyla (ground truth) birlikte geliyor. Bu sayede bir kuralın
+neyi yakaladığını ve neyi kaçırdığını tahmin etmek yerine ölçebildim.
 
 ## Başta koyduğumuz hedefler
 
-Kuruluma başlamadan önce kendimize şu soruları sorduk ve her birini bir hedefe
-dönüştürdük:
+Kuruluma başlamadan önce kendime şu soruları sordum ve her birini bir hedefe
+dönüştürdüm:
 
 1. **Logları güvenle toplamak.** Bir sunucu yeniden başlasa bile hiçbir log
    kaybolmasın.
@@ -40,17 +61,17 @@ dönüştürdük:
 3. **Kaynakları birbirinden ayırmak.** Her log türü kendi index'inde dursun,
    kendi kurallarıyla saklansın.
 4. **Logları anlamlı hale getirmek.** Bir IP adresinin hangi ülkeden ve hangi
-   şirketten geldiğini görelim.
+   şirketten geldiğini göreyim.
 5. **Saldırıları yakalamak.** Gerçek saldırı tekniklerini tanıyan kurallar
-   yazalım.
+   yazayım.
 6. **Olan biteni görmek.** Bir analistin ilk bakışta durumu anlayacağı panolar
-   kuralım.
-7. **Alarmı doğru kişiye ulaştırmak.** Alarm bir ekranda unutulmasın; ticket
+   kurayım.
+7. **Alarmı doğru kişiye ulaştırmak.** Alarm bir ekranda unutulmasın; vaka
    açılsın, e-posta gitsin.
 8. **Kimin neyi göreceğini belirlemek.** Herkes her şeyi görmesin.
-9. **Web uygulamasını korumak.** Önüne gerçek bir WAF koyalım ve ne kadar iyi
-   koruduğunu ölçelim.
-10. **Kaybetmemek.** Düzenli yedek alalım ve geri dönebildiğimizi kanıtlayalım.
+9. **Web uygulamasını korumak.** Önüne gerçek bir WAF koyayım ve ne kadar iyi
+   koruduğunu ölçeyim.
+10. **Kaybetmemek.** Düzenli yedek alayım ve geri dönebildiğimi kanıtlayayım.
 
 ## Mimari
 
@@ -58,9 +79,10 @@ Bir log, kaynağından çıkıp analistin ekranına ulaşana kadar şu yolu izli
 
 ![MyTinySOCLab mimarisi](docs/img/architecture.png)
 
-Diyagramın kaynağı [docs/architecture.drawio](docs/architecture.drawio) dosyasında. draw.io ile açıp düzenleyebilirsin.
+Diyagramın kaynağı [docs/architecture.drawio](docs/architecture.drawio)
+dosyasında. draw.io ile açıp düzenleyebilirsin.
 
-**Neden araya Kafka koyduk?** Logstash'i doğrudan beslemek de mümkündü. Ama
+**Neden araya Kafka koydum?** Logstash'i doğrudan beslemek de mümkündü. Ama
 Logstash bakım için kapandığında gelen loglar kaybolurdu. Kafka bir bekleme
 salonu gibi çalışıyor: loglar orada sırasını bekliyor, Logstash geri gelince
 kaldığı yerden devam ediyor.
@@ -77,25 +99,25 @@ queue). Böylece hatalı bir log bile kaybolmuyor, sonradan incelenebiliyor.
 ### 2. Her şeyi ortak bir dile çevirmek
 
 FortiGate'in "srcip" dediğine Windows başka, DNS sunucusu başka bir ad veriyor.
-Bunların hepsini Elastic Common Schema (ECS) adlı ortak bir şemaya çevirdik.
+Bunların hepsini Elastic Common Schema (ECS) adlı ortak bir şemaya çevirdim.
 Artık bir IP adresini aramak için kaynağın dilini bilmen gerekmiyor:
 `source.ip` her yerde aynı anlama geliyor.
 
 ### 3. Kaynakları birbirinden ayırmak
 
-Splunk kullananlar `index="fortigate"` yazmaya alışkındır. Biz de aynı düzeni
-kurduk. Başta bütün loglar tek bir yerde duruyordu; sonra her kaynağı kendi
-data stream'ine taşıdık.
+Splunk kullananlar `index="fortigate"` yazmaya alışkındır. Ben de aynı düzeni
+kurdum. Başta bütün loglar tek bir yerde duruyordu; sonra her kaynağı kendi
+data stream'ine taşıdım.
 
 ![Kaynak başına ayrılmış data stream'ler](docs/img/data-streams.png)
 
 Yeni bir kaynak eklemek tek bir dosyaya bir satır yazmakla başlıyor:
 `elasticsearch/config/sources.conf`. Geri kalan her şeyi (index şablonu, saklama
 politikası, yetkiler) bir script bu dosyadan üretiyor. Eski sorgular bozulmasın
-diye hepsini kapsayan bir takma ad (alias) da bıraktık.
+diye hepsini kapsayan bir takma ad (alias) da bıraktım.
 
 **Kaynağa göre saklama süresi.** Her log aynı hassasiyette değil. Kişisel veri
-koruma mantığıyla süreleri ayırdık:
+koruma mantığıyla süreleri ayırdım:
 
 | Süre | Kaynak | Neden? |
 |---|---|---|
@@ -106,7 +128,7 @@ koruma mantığıyla süreleri ayırdık:
 ### 4. Logları anlamlı hale getirmek
 
 Bir IP adresi tek başına çok şey söylemez. Elasticsearch'e girmeden önce her
-loga şunları ekliyoruz:
+loga şunları ekliyorum:
 
 * **GeoIP:** Adres hangi ülkeden, hangi şehirden geliyor?
 * **ASN:** Adres hangi şirkete ait? Bir barındırma firmasından gelen trafik,
@@ -115,7 +137,7 @@ loga şunları ekliyoruz:
 
 ### 5. Saldırıları yakalamak
 
-25 tespit kuralı yazdık. Birlikte MITRE ATT&CK çerçevesinde 42 tekniği ve 11
+25 tespit kuralı yazdım. Birlikte MITRE ATT&CK çerçevesinde 42 tekniği ve 11
 taktiği kapsıyorlar. Birkaç örnek:
 
 * LSASS belleğinin dökülmesi (parola çalma girişimi)
@@ -133,16 +155,22 @@ sormadan ilerleyebiliyor.
 
 ![Alarmlar ekranı](docs/img/alerts.png)
 
-Kuralların eşiklerini tahminle değil, ölçerek belirledik. Normal trafiğin ne
+Kuralların eşiklerini tahminle değil, ölçerek belirledim. Normal trafiğin ne
 ürettiğini görmeden "dakikada 5" yazmak, kuralın gürültüye boğulmasıyla biter.
+BlackEngine'in doğruluk kayıtları burada çok işime yaradı: bir kural tetiklendiğinde
+gerçekten saldırıyı mı yoksa normal trafiği mi yakaladığını görebildim.
 
 ### 6. Olan biteni görmek
 
-**Arama.** Her şeyin başı arama. Kibana'da iki dille arıyoruz. KQL, belgeleri filtreleyip tek tek incelemek için birebir:
+**Arama.** Her şeyin başı arama. Kibana'da iki dille arıyorum. KQL, belgeleri
+filtreleyip tek tek incelemek için birebir:
 
 ![KQL ile başarısız girişleri aramak](docs/img/search-kql.png)
 
-ES|QL ise bir sorgu dili gibi çalışıyor. Filtreleyip, gruplayıp, sayıp tek seferde bir tablo üretebiliyorsun. Aşağıdaki sorgu, başarısız girişleri kaynak IP'ye göre gruplayıp her adresin kaç farklı hesabı denediğini gösteriyor. Parola püskürtme saldırısını yakalayan kuralın mantığı da tam olarak bu:
+ES|QL ise bir sorgu dili gibi çalışıyor. Filtreleyip, gruplayıp, sayıp tek
+seferde bir tablo üretebiliyorsun. Aşağıdaki sorgu, başarısız girişleri kaynak
+IP'ye göre gruplayıp her adresin kaç farklı hesabı denediğini gösteriyor.
+Parola püskürtme saldırısını yakalayan kuralın mantığı da tam olarak bu:
 
 ```
 FROM logs-*
@@ -153,10 +181,11 @@ FROM logs-*
 
 ![ES|QL ile gruplanmış arama](docs/img/search-esql.png)
 
-Sık kullandığımız sorguları [docs/ESQL-CheatSheet.md](docs/ESQL-CheatSheet.md) dosyasında topladık.
+Sık kullandığım sorguları [docs/ESQL-CheatSheet.md](docs/ESQL-CheatSheet.md)
+dosyasında topladım.
 
-**Panolar.** Yedi pano kurduk, toplam 70 panel. Hepsi ES|QL ile yazıldı ve koddan
-üretiliyor. Bir script her panelin sorgusunu Elasticsearch'te gerçekten
+**Panolar.** Yedi pano kurdum, toplam 70 panel. Hepsi ES|QL ile yazıldı ve
+koddan üretiliyor. Bir script her panelin sorgusunu Elasticsearch'te gerçekten
 çalıştırıp doğruluyor, böylece boş kalan bir panel gözden kaçmıyor.
 
 | Pano | Ne anlatıyor? |
@@ -183,38 +212,39 @@ durduğunda ilk orada fark edilir.
 
 ### 7. Alarmı doğru kişiye ulaştırmak
 
-Bir alarm ekranda kalırsa işe yaramaz. İki yol kurduk:
+Bir alarm ekranda kalırsa işe yaramaz. İki yol kurdum:
 
-* **Ticket:** Her alarm otomatik olarak ticket sistemine düşüyor. MITRE
-  etiketleri ve ilgili IP, makine ve kullanıcı bilgileri de birlikte taşınıyor.
-  Aynı alarm iki kez gelse bile ikinci bir ticket açılmıyor.
+* **BlackTicket:** Her alarm otomatik olarak BlackTicket'a vaka olarak düşüyor.
+  MITRE etiketleri ve ilgili IP, makine ve kullanıcı bilgileri de birlikte
+  taşınıyor. Aynı alarm iki kez gelse bile ikinci bir vaka açılmıyor.
 * **E-posta:** Yüksek ve kritik alarmlar özet bir e-postayla gidiyor.
 
-E-postada iki karar verdik. Birincisi, sadece yüksek önemdeki alarmlar mail
+E-postada iki karar verdim. Birincisi, sadece yüksek önemdeki alarmlar mail
 olarak gidiyor; her şeye mail atmak, kimsenin maile bakmamasıyla biter.
 İkincisi, aynı anda 99 alarm gelirse 99 ayrı mail değil, kurallara göre
 gruplanmış tek bir özet gidiyor.
 
 ![Özet alarm e-postası](docs/img/mailhog-digest.png)
 
-Laboratuvarda gerçek bir posta kutusu kullanmadık. MailHog adlı bir araç
+Laboratuvarda gerçek bir posta kutusu kullanmadım. MailHog adlı bir araç
 gönderilen her maili yakalayıp tarayıcıda gösteriyor, hiçbir mail dışarı
 çıkmıyor.
 
 **Lisans notu.** Kibana'nın hazır e-posta ve webhook bağlayıcıları ücretli
 lisans istiyor. Ama alarm verisi ücretsiz lisansta da erişilebilir durumda.
-Biz alarmları kendimiz okuyup gönderdik. Sonuç aynı, sadece işi Kibana yerine
+Ben alarmları kendim okuyup gönderdim. Sonuç aynı, sadece işi Kibana yerine
 küçük bir Python scripti yapıyor.
 
 ### 8. Kimin neyi göreceğini belirlemek
 
-**Tek oturum açma.** Keycloak'ı kimlik sağlayıcı olarak kurduk. Ticket sistemine
+**Tek oturum açma.** Keycloak'ı kimlik sağlayıcı olarak kurdum. BlackTicket'a
 kullanıcılar Keycloak üzerinden giriş yapıyor. Keycloak'ın kendi giriş ve
-yönetim olayları da SIEM'e akıyor, yani kimin ne zaman oturum açtığı izlenebiliyor.
+yönetim olayları da SIEM'e akıyor, yani kimin ne zaman oturum açtığı
+izlenebiliyor.
 
 ![Keycloak giriş ekranı](docs/img/keycloak-sso.png)
 
-**Roller.** Bir SOC'taki gerçek ayrımı taklit eden altı rol tanımladık:
+**Roller.** Bir SOC'taki gerçek ayrımı taklit eden altı rol tanımladım:
 
 | Rol | Kim için? |
 |---|---|
@@ -233,8 +263,8 @@ için geçici bir anahtar üretip izinli ve izinsiz işlemleri tek tek deniyor.
 
 ### 9. Web uygulamasını korumak
 
-Bir web uygulamasının önüne gerçek bir WAF yerleştirdik: nginx, ModSecurity 3 ve
-OWASP Core Rule Set. Uygulama dışarıya kapalı, tek giriş kapısı WAF.
+Bir web uygulamasının önüne gerçek bir WAF yerleştirdim: nginx, ModSecurity 3
+ve OWASP Core Rule Set. Uygulama dışarıya kapalı, tek giriş kapısı WAF.
 
 ```mermaid
 flowchart LR
@@ -250,8 +280,8 @@ engelleniyor. Böylece tek bir tuhaf karakter meşru bir kullanıcıyı engellem
 
 ![WAF panosu](docs/img/waf.png)
 
-**Ne kadar iyi koruyor?** Bunu tahmin etmek yerine ölçtük. 873 gerçek web
-saldırısı örneğini WAF'a gönderdik ve sonucu kategori kategori çıkardık:
+**Ne kadar iyi koruyor?** Bunu tahmin etmek yerine ölçtüm. 873 gerçek web
+saldırısı örneğini WAF'a gönderdim ve sonucu kategori kategori çıkardım:
 
 | Saldırı türü | Engellenme oranı |
 |---|---|
@@ -261,7 +291,7 @@ saldırısı örneğini WAF'a gönderdik ve sonucu kategori kategori çıkardık
 | NoSQL Injection | %23 |
 | **Genel** | **%82** |
 
-Bu tablo bize WAF ayarının nereye odaklanması gerektiğini gösteriyor. Ayarlar,
+Bu tablo bana WAF ayarının nereye odaklanması gerektiğini gösteriyor. Ayarlar,
 OWASP CRS'in bu iş için ayırdığı dosyada tutuluyor; kural dosyalarına
 dokunulmuyor, böylece güncellemede hiçbir ayar kaybolmuyor.
 
@@ -270,7 +300,7 @@ fazla farklı saldırı türü deniyorsa bu bir tarama aracıdır ve alarm üret
 
 ### 10. Kaybetmemek
 
-Yedekleri üç katmanda planladık. Klasik "dede, baba, oğul" düzeninin
+Yedekleri üç katmanda planladım. Klasik "dede, baba, oğul" düzeninin
 Elasticsearch'teki karşılığı bu:
 
 | Katman | Ne zaman? | Ne kadar saklanır? |
@@ -279,10 +309,10 @@ Elasticsearch'teki karşılığı bu:
 | Haftalık | Pazar 02:30 | 35 gün |
 | Aylık | Ayın 1'i 03:30 | 365 gün |
 
-Burada güzel bir detay öğrendik: Elasticsearch'te "tam yedek" ve "artımlı yedek"
-diye iki ayrı tür yok. Her snapshot zaten artımlı çalışıyor ve sadece yeni
-veriyi yazıyor. Katmanlar arasındaki tek fark, her kurtarma noktasının ne kadar
-yaşadığı.
+Burada güzel bir detay öğrendim: Elasticsearch'te "tam yedek" ve "artımlı
+yedek" diye iki ayrı tür yok. Her snapshot zaten artımlı çalışıyor ve sadece
+yeni veriyi yazıyor. Katmanlar arasındaki tek fark, her kurtarma noktasının ne
+kadar yaşadığı.
 
 **Yedek, saklama süresini delmesin.** Squid ve DNS logları 30 gün saklanıyor.
 Bir yıl yaşayan bir yedek onları taşısaydı, 30. günde silinmesi gereken gezinme
@@ -304,7 +334,7 @@ SONUÇ: BAŞARILI
 ## Her şey kod olarak duruyor
 
 Elle kurulmuş, kaybolunca geri getirilemeyecek hiçbir ayar bırakmamaya
-çalıştık. Her şey bir dosyada duruyor ve tek komutla yeniden kurulabiliyor:
+çalıştım. Her şey bir dosyada duruyor ve tek komutla yeniden kurulabiliyor:
 
 | Ne? | Nerede? |
 |---|---|
@@ -318,16 +348,16 @@ Elle kurulmuş, kaybolunca geri getirilemeyecek hiçbir ayar bırakmamaya
 
 ## Yol boyunca öğrendiklerimiz
 
-Bunlar kurulum sırasında gerçekten karşılaştığımız ve ölçerek çözdüğümüz
-durumlar. Hepsinin ortak noktası, hata vermeden sessizce yanlış çalışmaları.
+Bunlar kurulum sırasında gerçekten karşılaştığım ve ölçerek çözdüğüm durumlar.
+Hepsinin ortak noktası, hata vermeden sessizce yanlış çalışmaları.
 
 * **Yetkisiz bir sorgu hata vermez, boş döner.** Yetkisi olmayan bir kullanıcı
   joker karakterli bir sorgu yaptığında "izniniz yok" yerine sıfır sonuç alır.
-  Yani "veri yok" ile "iznin yok" aynı görünür. Rol testlerimizi bu yüzden
-  tam index adlarıyla yazdık.
-* **Ölçüm aracı da yanılabilir.** WAF testimizde bazı istekler hiç
-  gönderilemiyordu ama rapor bunları "WAF kaçırdı" diye sayıyordu. Gönderilemeyen
-  isteği ayrı saymaya başlayınca sonuç değişti.
+  Yani "veri yok" ile "iznin yok" aynı görünür. Rol testlerimi bu yüzden tam
+  index adlarıyla yazdım.
+* **Ölçüm aracı da yanılabilir.** WAF testimde bazı istekler hiç
+  gönderilemiyordu ama rapor bunları "WAF kaçırdı" diye sayıyordu.
+  Gönderilemeyen isteği ayrı saymaya başlayınca sonuç değişti.
 * **Her seferinde kırmızı yanan kontrol, gerçek sorunu gizler.** Yedek
   tatbikatı başta canlı yazılan bir index'i seçiyordu. Yedekten sonra gelen
   yeni loglar yüzünden her seferinde "uyuşmuyor" diyordu. Artık yazımı bitmiş
@@ -335,11 +365,11 @@ durumlar. Hepsinin ortak noktası, hata vermeden sessizce yanlış çalışmalar
 * **Saklama sayacı logun yaşından değil, index'in kapanışından başlar.**
   30 günlük saklama isteniyorsa politikaya 30 gün yazmak yetmiyor.
 * **Bazı ayarlar sessizce yok sayılır.** Bir yedek politikasına "kapalı" bayrağı
-  gönderdiğimizde Elasticsearch hata vermedi ama bayrağı da kaydetmedi. Kapalı
-  bir politikayı bu yüzden hiç kaydetmeyerek kapatıyoruz.
+  gönderdiğimde Elasticsearch hata vermedi ama bayrağı da kaydetmedi. Kapalı
+  bir politikayı bu yüzden hiç kaydetmeyerek kapatıyorum.
 * **Zamanlanmış görevler sessizce durabilir.** Bilgisayar uykuya geçince bazı
   görevler devre dışı kalıyordu ve hiçbir yerde hata görünmüyordu. Her
-  besleyicinin "son çalışma" saatini gösteren bir durum komutu ekledik.
+  besleyicinin "son çalışma" saatini gösteren bir durum komutu ekledim.
 
 ## Hızlı başlangıç
 
@@ -394,9 +424,9 @@ docs/
 
 ## Teşekkürler ve kaynaklar
 
-* WAF testlerinde kullanılan saldırı örneklerinin büyük kısmı
+* WAF testlerinde kullandığım saldırı örneklerinin büyük kısmını
   [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings)
-  projesinden derlendi (MIT lisansı).
+  projesinden derledim (MIT lisansı).
 * [OWASP Core Rule Set](https://coreruleset.org/) ve
   [ModSecurity](https://github.com/owasp-modsecurity/ModSecurity)
 * [Elastic Stack](https://www.elastic.co/), [Apache Kafka](https://kafka.apache.org/),
@@ -405,7 +435,7 @@ docs/
 
 ## Lisans
 
-MIT lisansıyla yayımlandı. Ayrıntılar [LICENSE](LICENSE) dosyasında.
+MIT lisansıyla yayımladım. Ayrıntılar [LICENSE](LICENSE) dosyasında.
 
-Bu laboratuvar öğrenmek için kuruldu. İçindeki loglar sentetik, adresler ve
+Bu laboratuvarı öğrenmek için kurdum. İçindeki loglar sentetik, adresler ve
 kullanıcılar uydurmadır.
