@@ -24,8 +24,8 @@ duymadım.
 | Dashboard | 7 dashboard, toplam 70 panel |
 | Identity | Keycloak ile Single Sign-On (SSO) ve 6 RBAC rolü |
 | WAF | nginx, ModSecurity ve OWASP Core Rule Set |
-| Case management | BlackTicket entegrasyonu ve digest e-posta |
-| Log generation | BlackEngine ile sentetik loglar ve saldırı senaryoları |
+| Case management | [BlackTicket](https://github.com/MusabPalaz/BlackTicket) (kendi ürünüm) entegrasyonu ve digest e-posta |
+| Log generation | BlackEngine (kendi ürünüm, henüz yayımlanmadı) ile sentetik loglar ve saldırı senaryoları |
 
 Bir şeyi kurmakla yetinmedim, her adımda **ölçtüm**. Bu belgede gördüğün her
 sayı sistemden çekildi.
