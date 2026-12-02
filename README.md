@@ -3,28 +3,29 @@
 **Açık kaynak araçlarla kurulmuş küçük bir SOC laboratuvarı**
 
 Bu repo, tek bir bilgisayarda sıfırdan kurduğum ve uçtan uca çalışan bir
-güvenlik izleme laboratuvarının hikâyesi. Bir güvenlik operasyon merkezinin
+güvenlik izleme laboratuvarının hikâyesi. Bir Security Operations Center'ın
 (SOC) arkasında neler döndüğünü kendi ellerimle kurarak öğrenmek istedim:
-loglar nereden gelir, nasıl tek bir dile çevrilir, bir saldırı nasıl yakalanır,
-alarm doğru kişiye nasıl ulaşır?
+loglar nereden gelir, nasıl tek bir formata normalize edilir, bir saldırı nasıl
+yakalanır, alert doğru kişiye nasıl ulaşır?
 
-Altyapıda kullandığım her araç açık kaynak. Ticari bir lisansa hiç ihtiyaç duymadım.
+Altyapıda kullandığım her araç açık kaynak. Ticari bir lisansa hiç ihtiyaç
+duymadım.
 
-![SOC genel bakış panosu](docs/img/soc-overview.png)
+![SOC Overview dashboard](docs/img/soc-overview.png)
 
 ## Bu laboratuvarda neler var?
 
 | | |
 |---|---|
-| Arama ve depolama | Elasticsearch 8.17 ve Kibana |
-| Log taşıma | Apache Kafka, Logstash, Fluent Bit |
-| Log kaynağı | 9 ayrı kaynak, her biri kendi index'inde |
-| Tespit | 25 kural, 42 MITRE ATT&CK tekniği, 11 taktik |
-| Görselleştirme | 7 pano, toplam 70 panel |
-| Kimlik | Keycloak ile tek oturum açma (SSO) ve 6 rol |
-| Web güvenliği | nginx, ModSecurity ve OWASP Core Rule Set |
-| Vaka yönetimi | BlackTicket entegrasyonu ve özet e-posta |
-| Log üretimi | BlackEngine ile sentetik loglar ve saldırı senaryoları |
+| Search ve storage | Elasticsearch 8.17 ve Kibana |
+| Log pipeline | Apache Kafka, Logstash, Fluent Bit |
+| Log source | 9 ayrı kaynak, her biri kendi index'inde |
+| Detection | 25 detection rule, 42 MITRE ATT&CK technique, 11 tactic |
+| Dashboard | 7 dashboard, toplam 70 panel |
+| Identity | Keycloak ile Single Sign-On (SSO) ve 6 RBAC rolü |
+| WAF | nginx, ModSecurity ve OWASP Core Rule Set |
+| Case management | BlackTicket entegrasyonu ve digest e-posta |
+| Log generation | BlackEngine ile sentetik loglar ve saldırı senaryoları |
 
 Bir şeyi kurmakla yetinmedim, her adımda **ölçtüm**. Bu belgede gördüğün her
 sayı sistemden çekildi.
@@ -32,21 +33,21 @@ sayı sistemden çekildi.
 ## Laboratuvardaki kendi araçlarım
 
 Laboratuvarın iki ucunda kendi geliştirdiğim iki araç çalışıyor: biri logları
-üretiyor, diğeri alarmları vakaya dönüştürüyor.
+üretiyor, diğeri alert'leri case'e dönüştürüyor.
 
-**[BlackTicket](https://github.com/MusabPalaz/BlackTicket)** bir SOC vaka ve
-IOC korelasyon platformu. Analist üzerinde çalıştığı olayları vaka olarak
-kaydediyor. Girilen her gözlemlenebilir (IP, hash, alan adı, e-posta) tek bir
-kez tutuluyor ve aynı gösterge başka bir vakada göründüğü anda iki vaka
+**[BlackTicket](https://github.com/MusabPalaz/BlackTicket)** bir SOC case
+management ve IOC correlation platformu. Analist üzerinde çalıştığı olayları
+case olarak kaydediyor. Girilen her observable (IP, hash, domain, e-posta) tek
+bir kez tutuluyor ve aynı indicator başka bir case'te göründüğü anda iki case
 otomatik olarak birbirine bağlanıyor. Tasarım hedefi, TheHive'ın işe yarayan
 çekirdeğini kurulum ve kullanım yükü olmadan sunmak. Bu laboratuvarda SIEM'in
-ürettiği her alarm BlackTicket'a vaka olarak düşüyor, analistler de Keycloak
-üzerinden tek oturumla giriş yapıyor.
+ürettiği her alert BlackTicket'a case olarak düşüyor, analistler de Keycloak
+üzerinden SSO ile giriş yapıyor.
 
 **BlackEngine** gerçekçi sentetik loglar ve saldırı senaryoları üreten log
 motorum. FortiGate, Windows ve Sysmon, Linux, DNS ve Squid logları onun
-çıktısı. Her saldırı senaryosu, hangi olayın saldırıya ait olduğunu gösteren
-bir doğruluk kaydıyla (ground truth) birlikte geliyor. Bu sayede bir kuralın
+çıktısı. Her saldırı senaryosu, hangi event'in saldırıya ait olduğunu gösteren
+bir ground truth kaydıyla birlikte geliyor. Bu sayede bir detection rule'un
 neyi yakaladığını ve neyi kaçırdığını tahmin etmek yerine ölçebildim.
 
 ## Başta koyduğumuz hedefler
@@ -56,22 +57,23 @@ dönüştürdüm:
 
 1. **Logları güvenle toplamak.** Bir sunucu yeniden başlasa bile hiçbir log
    kaybolmasın.
-2. **Her şeyi ortak bir dile çevirmek.** Güvenlik duvarı, Windows ve DNS
-   logları aynı alan adlarıyla konuşsun.
+2. **Her şeyi ortak bir dile çevirmek.** Firewall, Windows ve DNS logları
+   aynı field adlarıyla konuşsun.
 3. **Kaynakları birbirinden ayırmak.** Her log türü kendi index'inde dursun,
-   kendi kurallarıyla saklansın.
+   kendi retention süresiyle saklansın.
 4. **Logları anlamlı hale getirmek.** Bir IP adresinin hangi ülkeden ve hangi
    şirketten geldiğini göreyim.
-5. **Saldırıları yakalamak.** Gerçek saldırı tekniklerini tanıyan kurallar
-   yazayım.
-6. **Olan biteni görmek.** Bir analistin ilk bakışta durumu anlayacağı panolar
-   kurayım.
-7. **Alarmı doğru kişiye ulaştırmak.** Alarm bir ekranda unutulmasın; vaka
+5. **Saldırıları yakalamak.** Gerçek saldırı tekniklerini tanıyan detection
+   rule'lar yazayım.
+6. **Olan biteni görmek.** Bir analistin ilk bakışta durumu anlayacağı
+   dashboard'lar kurayım.
+7. **Alert'i doğru kişiye ulaştırmak.** Alert bir ekranda unutulmasın; case
    açılsın, e-posta gitsin.
 8. **Kimin neyi göreceğini belirlemek.** Herkes her şeyi görmesin.
 9. **Web uygulamasını korumak.** Önüne gerçek bir WAF koyayım ve ne kadar iyi
    koruduğunu ölçeyim.
-10. **Kaybetmemek.** Düzenli yedek alayım ve geri dönebildiğimi kanıtlayayım.
+10. **Kaybetmemek.** Düzenli backup alayım ve restore edebildiğimi
+    kanıtlayayım.
 
 ## Mimari
 
@@ -83,25 +85,25 @@ Diyagramın kaynağı [docs/architecture.drawio](docs/architecture.drawio)
 dosyasında. draw.io ile açıp düzenleyebilirsin.
 
 **Neden araya Kafka koydum?** Logstash'i doğrudan beslemek de mümkündü. Ama
-Logstash bakım için kapandığında gelen loglar kaybolurdu. Kafka bir bekleme
-salonu gibi çalışıyor: loglar orada sırasını bekliyor, Logstash geri gelince
-kaldığı yerden devam ediyor.
+Logstash bakım için kapandığında gelen loglar kaybolurdu. Kafka bir buffer,
+yani bir bekleme salonu gibi çalışıyor: loglar orada sırasını bekliyor,
+Logstash geri gelince kaldığı yerden devam ediyor.
 
 ## Hedef hedef neler yaptık?
 
 ### 1. Logları güvenle toplamak
 
 Bütün loglar önce Kafka'ya yazılıyor. Logstash onları oradan okuyup işliyor.
-Logstash'in kendi içinde de iki güvence var: diske yazılan bir kuyruk
-(persisted queue) ve işlenemeyen logların düştüğü ayrı bir kutu (dead letter
-queue). Böylece hatalı bir log bile kaybolmuyor, sonradan incelenebiliyor.
+Logstash'in kendi içinde de iki güvence var: diske yazılan bir persisted queue
+ve işlenemeyen logların düştüğü bir dead letter queue (DLQ). Böylece hatalı bir
+log bile kaybolmuyor, sonradan incelenebiliyor.
 
 ### 2. Her şeyi ortak bir dile çevirmek
 
 FortiGate'in "srcip" dediğine Windows başka, DNS sunucusu başka bir ad veriyor.
-Bunların hepsini Elastic Common Schema (ECS) adlı ortak bir şemaya çevirdim.
-Artık bir IP adresini aramak için kaynağın dilini bilmen gerekmiyor:
-`source.ip` her yerde aynı anlama geliyor.
+Bunların hepsini Elastic Common Schema'ya (ECS) normalize ettim. Artık bir IP
+adresini aramak için kaynağın formatını bilmen gerekmiyor: `source.ip` her
+yerde aynı anlama geliyor.
 
 ### 3. Kaynakları birbirinden ayırmak
 
@@ -111,66 +113,67 @@ data stream'ine taşıdım.
 
 ![Kaynak başına ayrılmış data stream'ler](docs/img/data-streams.png)
 
-Yeni bir kaynak eklemek tek bir dosyaya bir satır yazmakla başlıyor:
-`elasticsearch/config/sources.conf`. Geri kalan her şeyi (index şablonu, saklama
-politikası, yetkiler) bir script bu dosyadan üretiyor. Eski sorgular bozulmasın
-diye hepsini kapsayan bir takma ad (alias) da bıraktım.
+Yeni bir log source eklemek tek bir dosyaya bir satır yazmakla başlıyor:
+`elasticsearch/config/sources.conf`. Geri kalan her şeyi (index template, ILM
+policy, yetkiler) bir script bu dosyadan üretiyor. Eski query'ler bozulmasın
+diye hepsini kapsayan bir alias da bıraktım.
 
-**Kaynağa göre saklama süresi.** Her log aynı hassasiyette değil. Kişisel veri
-koruma mantığıyla süreleri ayırdım:
+**Kaynağa göre retention.** Her log aynı hassasiyette değil. KVKK mantığıyla
+retention sürelerini ayırdım:
 
-| Süre | Kaynak | Neden? |
+| Retention | Kaynak | Neden? |
 |---|---|---|
-| 30 gün | Squid, DNS | Gezinme geçmişi, en hassas kişisel veri |
-| 90 gün | FortiGate, WAF, platform | Güvenlik olayları |
-| 180 gün | Windows, Linux, Keycloak | Adli inceleme için gereken izler |
+| 30 gün | Squid, DNS | Browsing history, en hassas kişisel veri |
+| 90 gün | FortiGate, WAF, platform | Security event'leri |
+| 180 gün | Windows, Linux, Keycloak | Forensic inceleme için gereken izler |
 
 ### 4. Logları anlamlı hale getirmek
 
 Bir IP adresi tek başına çok şey söylemez. Elasticsearch'e girmeden önce her
-loga şunları ekliyorum:
+log şu bilgilerle enrich ediliyor:
 
 * **GeoIP:** Adres hangi ülkeden, hangi şehirden geliyor?
-* **ASN:** Adres hangi şirkete ait? Bir barındırma firmasından gelen trafik,
-  bir ev bağlantısından gelenden farklı değerlendirilir.
-* **Yön:** Trafik içeriden dışarıya mı gidiyor, dışarıdan içeriye mi geliyor?
+* **ASN:** Adres hangi şirkete ait? Bir hosting firmasından gelen trafik,
+  residential bir bağlantıdan gelenden farklı değerlendirilir.
+* **Network direction:** Trafik inbound mu, outbound mu?
 
 ### 5. Saldırıları yakalamak
 
-25 tespit kuralı yazdım. Birlikte MITRE ATT&CK çerçevesinde 42 tekniği ve 11
-taktiği kapsıyorlar. Birkaç örnek:
+25 detection rule yazdım. Birlikte MITRE ATT&CK çerçevesinde 42 technique ve
+11 tactic kapsıyorlar. Birkaç örnek:
 
-* LSASS belleğinin dökülmesi (parola çalma girişimi)
-* Fidye yazılımlarının yedek kopyaları silmesi
-* Kaba kuvvet ve parola püskürtme saldırıları
-* DNS tünelleme ile veri kaçırma
-* Bir kaynaktan gelen çok yönlü web saldırısı
+* LSASS Memory Dump (Credential Access)
+* Ransomware: Shadow Copy Deletion
+* Brute Force ve Password Spraying
+* DNS Tunneling ile Data Exfiltration
+* Multi-Vector Web Attack (tek kaynaktan birden çok saldırı türü)
 
-![Tespit kuralları](docs/img/detection-rules.png)
+![Detection rule'lar](docs/img/detection-rules.png)
 
-Her kural sadece bir sorgudan ibaret değil. İçinde alarmı alan analist için
-küçük bir rehber var: hangi sorguları çalıştırmalı, hangi durumlar yanlış alarm
-olabilir, alarm doğruysa sıradaki adım ne? Böylece alarmı ilk gören kişi kimseye
-sormadan ilerleyebiliyor.
+Her rule sadece bir query'den ibaret değil. İçinde alert'i alan analist için
+küçük bir triage rehberi var: hangi query'leri çalıştırmalı, hangi durumlar
+false positive olabilir, alert true positive ise sıradaki adım ne? Böylece
+alert'i ilk gören kişi kimseye sormadan ilerleyebiliyor.
 
-![Alarmlar ekranı](docs/img/alerts.png)
+![Alerts ekranı](docs/img/alerts.png)
 
-Kuralların eşiklerini tahminle değil, ölçerek belirledim. Normal trafiğin ne
-ürettiğini görmeden "dakikada 5" yazmak, kuralın gürültüye boğulmasıyla biter.
-BlackEngine'in doğruluk kayıtları burada çok işime yaradı: bir kural tetiklendiğinde
-gerçekten saldırıyı mı yoksa normal trafiği mi yakaladığını görebildim.
+Rule threshold'larını tahminle değil, ölçerek belirledim. Normal trafiğin ne
+ürettiğini görmeden "dakikada 5" yazmak, rule'un noise'a boğulmasıyla biter.
+BlackEngine'in ground truth kayıtları burada çok işime yaradı: bir rule
+tetiklendiğinde gerçekten saldırıyı mı yoksa normal trafiği mi yakaladığını
+görebildim.
 
 ### 6. Olan biteni görmek
 
-**Arama.** Her şeyin başı arama. Kibana'da iki dille arıyorum. KQL, belgeleri
-filtreleyip tek tek incelemek için birebir:
+**Search.** Her şeyin başı search. Kibana'da iki dille arıyorum. KQL,
+dokümanları filtreleyip tek tek incelemek için birebir:
 
-![KQL ile başarısız girişleri aramak](docs/img/search-kql.png)
+![KQL ile failed login'leri aramak](docs/img/search-kql.png)
 
-ES|QL ise bir sorgu dili gibi çalışıyor. Filtreleyip, gruplayıp, sayıp tek
-seferde bir tablo üretebiliyorsun. Aşağıdaki sorgu, başarısız girişleri kaynak
+ES|QL ise bir query dili gibi çalışıyor. Filtreleyip, gruplayıp, sayıp tek
+seferde bir tablo üretebiliyorsun. Aşağıdaki query, failed login'leri source
 IP'ye göre gruplayıp her adresin kaç farklı hesabı denediğini gösteriyor.
-Parola püskürtme saldırısını yakalayan kuralın mantığı da tam olarak bu:
+Password spraying'i yakalayan detection rule'un mantığı da tam olarak bu:
 
 ```
 FROM logs-*
@@ -179,111 +182,115 @@ FROM logs-*
 | SORT deneme DESC
 ```
 
-![ES|QL ile gruplanmış arama](docs/img/search-esql.png)
+![ES|QL ile gruplanmış search](docs/img/search-esql.png)
 
-Sık kullandığım sorguları [docs/ESQL-CheatSheet.md](docs/ESQL-CheatSheet.md)
+Sık kullandığım query'leri [docs/ESQL-CheatSheet.md](docs/ESQL-CheatSheet.md)
 dosyasında topladım.
 
-**Panolar.** Yedi pano kurdum, toplam 70 panel. Hepsi ES|QL ile yazıldı ve
-koddan üretiliyor. Bir script her panelin sorgusunu Elasticsearch'te gerçekten
-çalıştırıp doğruluyor, böylece boş kalan bir panel gözden kaçmıyor.
+**Dashboard'lar.** Yedi dashboard kurdum, toplam 70 panel. Hepsi ES|QL ile
+yazıldı ve koddan üretiliyor. Bir script her panelin query'sini
+Elasticsearch'te gerçekten çalıştırıp doğruluyor, böylece boş kalan bir panel
+gözden kaçmıyor.
 
-| Pano | Ne anlatıyor? |
+| Dashboard | Ne anlatıyor? |
 |---|---|
-| SOC Genel Bakış | Alarmlar, şiddet dağılımı, en çok alarm alan makineler |
-| Ağ Trafiği | Engellenen trafik, tarama adayları, en çok veri gönderenler |
-| Kimlik Doğrulama | Başarısız girişler, parola püskürtme adayları |
-| SIEM Performansı (EPS) | Saniyede kaç olay işleniyor, beslemeler canlı mı? |
-| Ağ Akışı (Flow) | Trafik hacmi, protokoller, konuşan çiftler |
-| Log Sağlığı | Hangi kaynak ne zaman son log gönderdi? |
-| WAF | Engellenen saldırılar ve kural ayarı |
+| SOC Overview | Alert'ler, severity dağılımı, en çok alert alan host'lar |
+| Network Traffic | Bloklanan trafik, port scan adayları, top talker'lar |
+| Authentication | Failed login'ler, password spraying adayları |
+| SIEM Performance (EPS) | Saniyede kaç event işleniyor, feed'ler canlı mı? |
+| Network Flow | Trafik hacmi, protokoller, konuşan IP çiftleri |
+| Ingest Health | Hangi kaynak ne zaman son log gönderdi? |
+| WAF | Bloklanan saldırılar ve rule tuning |
 
-![Kimlik doğrulama panosu](docs/img/authentication.png)
+![Authentication dashboard](docs/img/authentication.png)
 
-![Ağ trafiği panosu](docs/img/network.png)
+![Network Traffic dashboard](docs/img/network.png)
 
-**EPS neden önemli?** Saniyedeki olay sayısı (events per second) bir SIEM'in
-nabzıdır. Lisans boyutlandırması ona göre yapılır, ve beslemelerden biri
-durduğunda ilk orada fark edilir.
+**EPS neden önemli?** Events per second bir SIEM'in nabzıdır. Lisans sizing'i
+ona göre yapılır, ve feed'lerden biri durduğunda ilk orada fark edilir.
 
-![EPS panosu](docs/img/eps.png)
+![EPS dashboard](docs/img/eps.png)
 
-![Ağ akışı panosu](docs/img/flow.png)
+![Network Flow dashboard](docs/img/flow.png)
 
-### 7. Alarmı doğru kişiye ulaştırmak
+### 7. Alert'i doğru kişiye ulaştırmak
 
-Bir alarm ekranda kalırsa işe yaramaz. İki yol kurdum:
+Bir alert ekranda kalırsa işe yaramaz. İki yol kurdum:
 
-* **BlackTicket:** Her alarm otomatik olarak BlackTicket'a vaka olarak düşüyor.
-  MITRE etiketleri ve ilgili IP, makine ve kullanıcı bilgileri de birlikte
-  taşınıyor. Aynı alarm iki kez gelse bile ikinci bir vaka açılmıyor.
-* **E-posta:** Yüksek ve kritik alarmlar özet bir e-postayla gidiyor.
+* **BlackTicket:** Her alert otomatik olarak BlackTicket'a case olarak düşüyor.
+  MITRE etiketleri ve ilgili IP, host ve kullanıcı bilgileri de birlikte
+  taşınıyor. Aynı alert iki kez gelse bile ikinci bir case açılmıyor
+  (deduplication).
+* **E-posta:** High ve critical severity alert'ler bir digest e-postayla
+  gidiyor.
 
-E-postada iki karar verdim. Birincisi, sadece yüksek önemdeki alarmlar mail
-olarak gidiyor; her şeye mail atmak, kimsenin maile bakmamasıyla biter.
-İkincisi, aynı anda 99 alarm gelirse 99 ayrı mail değil, kurallara göre
-gruplanmış tek bir özet gidiyor.
+E-postada iki karar verdim. Birincisi, sadece high severity alert'ler mail
+olarak gidiyor; her şeye mail atmak alert fatigue'e, yani kimsenin maile
+bakmamasına yol açar. İkincisi, aynı anda 99 alert gelirse 99 ayrı mail değil,
+rule'lara göre gruplanmış tek bir digest gidiyor.
 
-![Özet alarm e-postası](docs/img/mailhog-digest.png)
+![Digest alert e-postası](docs/img/mailhog-digest.png)
 
 Laboratuvarda gerçek bir posta kutusu kullanmadım. MailHog adlı bir araç
 gönderilen her maili yakalayıp tarayıcıda gösteriyor, hiçbir mail dışarı
 çıkmıyor.
 
-**Lisans notu.** Kibana'nın hazır e-posta ve webhook bağlayıcıları ücretli
-lisans istiyor. Ama alarm verisi ücretsiz lisansta da erişilebilir durumda.
-Ben alarmları kendim okuyup gönderdim. Sonuç aynı, sadece işi Kibana yerine
+**Lisans notu.** Kibana'nın hazır e-posta ve webhook connector'ları ücretli
+lisans istiyor. Ama alert verisi ücretsiz lisansta da erişilebilir durumda.
+Ben alert'leri kendim okuyup gönderdim. Sonuç aynı, sadece işi Kibana yerine
 küçük bir Python scripti yapıyor.
 
 ### 8. Kimin neyi göreceğini belirlemek
 
-**Tek oturum açma.** Keycloak'ı kimlik sağlayıcı olarak kurdum. BlackTicket'a
-kullanıcılar Keycloak üzerinden giriş yapıyor. Keycloak'ın kendi giriş ve
-yönetim olayları da SIEM'e akıyor, yani kimin ne zaman oturum açtığı
+**Single Sign-On.** Keycloak'ı Identity Provider (IdP) olarak kurdum.
+BlackTicket'a kullanıcılar Keycloak üzerinden giriş yapıyor. Keycloak'ın kendi
+login ve admin event'leri de SIEM'e akıyor, yani kimin ne zaman oturum açtığı
 izlenebiliyor.
 
-![Keycloak giriş ekranı](docs/img/keycloak-sso.png)
+![Keycloak login ekranı](docs/img/keycloak-sso.png)
 
-**Roller.** Bir SOC'taki gerçek ayrımı taklit eden altı rol tanımladım:
+**RBAC.** Bir SOC'taki gerçek ayrımı taklit eden altı rol tanımladım:
 
 | Rol | Kim için? |
 |---|---|
-| `soc_l1` | İlk alarmı karşılayan analist |
-| `soc_l2` | Derinlemesine inceleme yapan analist |
-| `soc_l3` | Tehdit avcısı ve kural yazarı |
-| `siem_admin` | Platformu yöneten kişi |
-| `soc_manager` | Ekip yöneticisi, raporlar ve panolar |
-| `kvkk_denetim` | Denetçi, sadece saklama ve erişim kayıtları |
+| `soc_l1` | Alert'i ilk karşılayan Tier 1 analist |
+| `soc_l2` | Deep dive yapan Tier 2 analist |
+| `soc_l3` | Threat hunter ve detection engineer |
+| `siem_admin` | Platform admin |
+| `soc_manager` | SOC manager, raporlar ve dashboard'lar |
+| `kvkk_denetim` | Auditor, sadece retention ve access log'lar |
 
-![Roller](docs/img/roles.png)
+![RBAC rolleri](docs/img/roles.png)
 
 Her rolün neyi neden görebildiği `siem-lab/rbac/ROLLER.md` dosyasında yazılı.
 Rollerin gerçekten doğru çalıştığını otomatik bir test kontrol ediyor: her rol
-için geçici bir anahtar üretip izinli ve izinsiz işlemleri tek tek deniyor.
+için geçici bir API key üretip izinli ve izinsiz işlemleri tek tek deniyor.
 
 ### 9. Web uygulamasını korumak
 
 Bir web uygulamasının önüne gerçek bir WAF yerleştirdim: nginx, ModSecurity 3
-ve OWASP Core Rule Set. Uygulama dışarıya kapalı, tek giriş kapısı WAF.
+ve OWASP Core Rule Set. WAF bir reverse proxy olarak önde duruyor; uygulama
+dışarıya kapalı, tek giriş kapısı WAF.
 
 ```mermaid
 flowchart LR
-    C["İstek"] --> W{"ModSecurity<br/>anomali puanı"}
-    W -->|"puan 5'in altında"| B["Web uygulaması"]
-    W -->|"puan 5 ve üstü"| X["403, istek engellendi"]
-    W -.->|"denetim kaydı"| F["SIEM'e aktarılır"]
+    C["Request"] --> W{"ModSecurity<br/>anomaly score"}
+    W -->|"score 5'in altında"| B["Web uygulaması"]
+    W -->|"score 5 ve üstü"| X["403, request bloklandı"]
+    W -.->|"audit log"| F["SIEM'e aktarılır"]
 ```
 
-WAF her isteği tek bir kurala göre değil, bir puanlama sistemiyle
-değerlendiriyor. Şüpheli her işaret puan ekliyor, toplam eşiği geçince istek
-engelleniyor. Böylece tek bir tuhaf karakter meşru bir kullanıcıyı engellemiyor.
+WAF her request'i tek bir rule'a göre değil, anomaly scoring ile
+değerlendiriyor. Şüpheli her işaret score ekliyor, toplam threshold'u geçince
+request bloklanıyor. Böylece tek bir tuhaf karakter meşru bir kullanıcıyı
+bloklamıyor.
 
-![WAF panosu](docs/img/waf.png)
+![WAF dashboard](docs/img/waf.png)
 
 **Ne kadar iyi koruyor?** Bunu tahmin etmek yerine ölçtüm. 873 gerçek web
-saldırısı örneğini WAF'a gönderdim ve sonucu kategori kategori çıkardım:
+attack payload'ını WAF'a gönderdim ve sonucu kategori kategori çıkardım:
 
-| Saldırı türü | Engellenme oranı |
+| Attack type | Block rate |
 |---|---|
 | XSS, SQL Injection, LFI, XXE | %99 ile %100 arası |
 | Command Injection | %84 |
@@ -291,36 +298,36 @@ saldırısı örneğini WAF'a gönderdim ve sonucu kategori kategori çıkardım
 | NoSQL Injection | %23 |
 | **Genel** | **%82** |
 
-Bu tablo bana WAF ayarının nereye odaklanması gerektiğini gösteriyor. Ayarlar,
-OWASP CRS'in bu iş için ayırdığı dosyada tutuluyor; kural dosyalarına
-dokunulmuyor, böylece güncellemede hiçbir ayar kaybolmuyor.
+Bu tablo bana WAF tuning'inin nereye odaklanması gerektiğini gösteriyor.
+Tuning, OWASP CRS'in bu iş için ayırdığı exclusion dosyasında tutuluyor; rule
+dosyalarına dokunulmuyor, böylece CRS güncellemesinde hiçbir ayar kaybolmuyor.
 
-Tespit tarafında da bir kural var: tek bir kaynak kısa sürede üç ya da daha
-fazla farklı saldırı türü deniyorsa bu bir tarama aracıdır ve alarm üretir.
+Detection tarafında da bir rule var: tek bir kaynak kısa sürede üç ya da daha
+fazla farklı saldırı türü deniyorsa bu bir scanner'dır ve alert üretir.
 
 ### 10. Kaybetmemek
 
-Yedekleri üç katmanda planladım. Klasik "dede, baba, oğul" düzeninin
-Elasticsearch'teki karşılığı bu:
+Backup'ları üç tier'da planladım. Klasik GFS (Grandfather, Father, Son)
+düzeninin Elasticsearch'teki karşılığı bu:
 
-| Katman | Ne zaman? | Ne kadar saklanır? |
+| Tier | Ne zaman? | Retention |
 |---|---|---|
-| Günlük | Her gece 01:30 | 7 gün |
-| Haftalık | Pazar 02:30 | 35 gün |
-| Aylık | Ayın 1'i 03:30 | 365 gün |
+| Daily | Her gece 01:30 | 7 gün |
+| Weekly | Pazar 02:30 | 35 gün |
+| Monthly | Ayın 1'i 03:30 | 365 gün |
 
-Burada güzel bir detay öğrendim: Elasticsearch'te "tam yedek" ve "artımlı
-yedek" diye iki ayrı tür yok. Her snapshot zaten artımlı çalışıyor ve sadece
-yeni veriyi yazıyor. Katmanlar arasındaki tek fark, her kurtarma noktasının ne
-kadar yaşadığı.
+Burada güzel bir detay öğrendim: Elasticsearch'te "full backup" ve
+"incremental backup" diye iki ayrı tür yok. Her snapshot zaten incremental
+çalışıyor ve sadece yeni veriyi yazıyor. Tier'lar arasındaki tek fark, her
+recovery point'in ne kadar yaşadığı.
 
-**Yedek, saklama süresini delmesin.** Squid ve DNS logları 30 gün saklanıyor.
-Bir yıl yaşayan bir yedek onları taşısaydı, 30. günde silinmesi gereken gezinme
-geçmişi yedekte bir yıl daha yaşardı. Bu yüzden uzun katmanlar bu kaynakları
-yedeğe almıyor.
+**Backup, retention'ı delmesin.** Squid ve DNS logları 30 gün saklanıyor. Bir
+yıl yaşayan bir snapshot onları taşısaydı, 30. günde silinmesi gereken
+browsing history snapshot'ta bir yıl daha yaşardı. Bu yüzden uzun tier'lar bu
+kaynakları backup'a almıyor.
 
-**Geri yükleme tatbikatı.** "Yedek alıyorum" demek bir şey kanıtlamaz. Bir
-script yedekten bir index'i başka bir adla geri yükleyip belge sayısını
+**Restore drill.** "Backup alıyorum" demek bir şey kanıtlamaz. Bir script
+snapshot'tan bir index'i başka bir adla restore edip doküman sayısını
 karşılaştırıyor:
 
 ```
@@ -334,16 +341,17 @@ SONUÇ: BAŞARILI
 ## Her şey kod olarak duruyor
 
 Elle kurulmuş, kaybolunca geri getirilemeyecek hiçbir ayar bırakmamaya
-çalıştım. Her şey bir dosyada duruyor ve tek komutla yeniden kurulabiliyor:
+çalıştım (Infrastructure as Code). Her şey bir dosyada duruyor ve tek komutla
+yeniden kurulabiliyor:
 
 | Ne? | Nerede? |
 |---|---|
-| Kaynak listesi ve saklama süreleri | `siem-lab/elasticsearch/config/sources.conf` |
-| Tespit kuralları | `siem-lab/detection/` |
-| Panolar | `siem-lab/scripts/build-dashboards.py` üretiyor |
-| Roller | `siem-lab/rbac/roles/` |
-| Yedek politikaları | `siem-lab/elasticsearch/config/slm/` |
-| WAF ayarları | `siem-lab/waf/tuning.conf` |
+| Log source listesi ve retention | `siem-lab/elasticsearch/config/sources.conf` |
+| Detection rule'lar | `siem-lab/detection/` |
+| Dashboard'lar | `siem-lab/scripts/build-dashboards.py` üretiyor |
+| RBAC rolleri | `siem-lab/rbac/roles/` |
+| Snapshot policy'leri | `siem-lab/elasticsearch/config/slm/` |
+| WAF tuning | `siem-lab/waf/tuning.conf` |
 | Bütün servisler | `siem-lab/docker-compose.yml` |
 
 ## Yol boyunca öğrendiklerimiz
@@ -351,25 +359,25 @@ Elle kurulmuş, kaybolunca geri getirilemeyecek hiçbir ayar bırakmamaya
 Bunlar kurulum sırasında gerçekten karşılaştığım ve ölçerek çözdüğüm durumlar.
 Hepsinin ortak noktası, hata vermeden sessizce yanlış çalışmaları.
 
-* **Yetkisiz bir sorgu hata vermez, boş döner.** Yetkisi olmayan bir kullanıcı
-  joker karakterli bir sorgu yaptığında "izniniz yok" yerine sıfır sonuç alır.
-  Yani "veri yok" ile "iznin yok" aynı görünür. Rol testlerimi bu yüzden tam
+* **Yetkisiz bir query hata vermez, boş döner.** Yetkisi olmayan bir kullanıcı
+  wildcard'lı bir query çalıştırdığında "izniniz yok" yerine sıfır sonuç alır.
+  Yani "veri yok" ile "iznin yok" aynı görünür. RBAC testlerimi bu yüzden tam
   index adlarıyla yazdım.
-* **Ölçüm aracı da yanılabilir.** WAF testimde bazı istekler hiç
+* **Ölçüm aracı da yanılabilir.** WAF testimde bazı request'ler hiç
   gönderilemiyordu ama rapor bunları "WAF kaçırdı" diye sayıyordu.
-  Gönderilemeyen isteği ayrı saymaya başlayınca sonuç değişti.
-* **Her seferinde kırmızı yanan kontrol, gerçek sorunu gizler.** Yedek
-  tatbikatı başta canlı yazılan bir index'i seçiyordu. Yedekten sonra gelen
-  yeni loglar yüzünden her seferinde "uyuşmuyor" diyordu. Artık yazımı bitmiş
-  bir index seçiyor ve karşılaştırma birebir.
-* **Saklama sayacı logun yaşından değil, index'in kapanışından başlar.**
-  30 günlük saklama isteniyorsa politikaya 30 gün yazmak yetmiyor.
-* **Bazı ayarlar sessizce yok sayılır.** Bir yedek politikasına "kapalı" bayrağı
-  gönderdiğimde Elasticsearch hata vermedi ama bayrağı da kaydetmedi. Kapalı
-  bir politikayı bu yüzden hiç kaydetmeyerek kapatıyorum.
-* **Zamanlanmış görevler sessizce durabilir.** Bilgisayar uykuya geçince bazı
-  görevler devre dışı kalıyordu ve hiçbir yerde hata görünmüyordu. Her
-  besleyicinin "son çalışma" saatini gösteren bir durum komutu ekledim.
+  Gönderilemeyen request'i ayrı saymaya başlayınca sonuç değişti.
+* **Her seferinde kırmızı yanan kontrol, gerçek sorunu gizler.** Restore drill
+  başta hâlâ yazılan bir write index'i seçiyordu. Snapshot'tan sonra gelen yeni
+  loglar yüzünden her seferinde "uyuşmuyor" diyordu. Artık rollover olmuş bir
+  index seçiyor ve karşılaştırma birebir.
+* **Retention sayacı logun yaşından değil, rollover'dan başlar.** 30 günlük
+  retention isteniyorsa ILM policy'ye 30 gün yazmak yetmiyor.
+* **Bazı ayarlar sessizce yok sayılır.** Bir snapshot policy'ye
+  `enabled: false` gönderdiğimde Elasticsearch hata vermedi ama flag'i de
+  kaydetmedi. Kapalı bir policy'yi bu yüzden hiç kaydetmeyerek kapatıyorum.
+* **Scheduled task'lar sessizce durabilir.** Bilgisayar uykuya geçince bazı
+  task'lar disable oluyordu ve hiçbir yerde hata görünmüyordu. Her feed'in son
+  çalışma saatini gösteren bir status komutu ekledim.
 
 ## Hızlı başlangıç
 
@@ -379,12 +387,12 @@ Docker Desktop yüklü bir Windows makinesinde:
 cd siem-lab
 cp .env.example .env          # içindeki CHANGEME değerlerini doldur
 docker compose up -d          # bütün servisler ayağa kalkar
-python scripts/split-indices.py --setup    # index'ler, saklama ve yetkiler
-python scripts/import-roles.py             # 6 rol
-powershell -File scripts/import-rules.ps1  # 25 tespit kuralı
-python scripts/build-dashboards.py --load  # panolar Kibana'ya yüklenir
-python scripts/waf-attack.py --demo        # WAF'a örnek istekler gönderir
-python scripts/waf-feed.py                 # WAF kayıtları SIEM'e akar
+python scripts/split-indices.py --setup    # index'ler, retention ve yetkiler
+python scripts/import-roles.py             # 6 RBAC rolü
+powershell -File scripts/import-rules.ps1  # 25 detection rule
+python scripts/build-dashboards.py --load  # dashboard'lar Kibana'ya yüklenir
+python scripts/waf-attack.py --demo        # WAF'a örnek request'ler gönderir
+python scripts/waf-feed.py                 # WAF audit log'ları SIEM'e akar
 ```
 
 Sonra tarayıcıdan aç:
@@ -392,7 +400,7 @@ Sonra tarayıcıdan aç:
 | Adres | Ne var? |
 |---|---|
 | http://localhost:5601 | Kibana |
-| http://localhost:8025 | MailHog, gönderilen alarm e-postaları |
+| http://localhost:8025 | MailHog, gönderilen alert e-postaları |
 | http://localhost:8080 | Keycloak |
 | http://localhost:8090 | WAF arkasındaki örnek web uygulaması |
 
@@ -403,28 +411,28 @@ Kurulumun bütün ayrıntıları `siem-lab/README.md` dosyasında.
 ```
 siem-lab/
 ├── docker-compose.yml        bütün servisler
-├── .env.example              ayar şablonu
+├── .env.example              config şablonu
 ├── README.md                 ayrıntılı kurulum ve işletim rehberi
-├── KURALLAR.md               tespit kurallarının kataloğu
-├── elasticsearch/config/     şablonlar, zenginleştirme, yedek politikaları
-├── logstash/                 ECS dönüşüm hattı
-├── fluent-bit/               uç nokta ajanı örneği
-├── detection/                25 tespit kuralı
-├── dashboards/               7 pano
-├── rbac/                     roller ve açıklamaları
-├── waf/                      WAF ayarı ve saldırı örnekleri
-├── scripts/                  besleyiciler, alarm aktarımı, yedekleme
+├── KURALLAR.md               detection rule kataloğu
+├── elasticsearch/config/     template'ler, enrichment, snapshot policy'leri
+├── logstash/                 ECS normalization pipeline'ı
+├── fluent-bit/               endpoint agent örneği
+├── detection/                25 detection rule
+├── dashboards/               7 dashboard
+├── rbac/                     RBAC rolleri ve açıklamaları
+├── waf/                      WAF tuning ve attack payload'ları
+├── scripts/                  feed'ler, alert forwarding, backup
 └── tools/                    veri hazırlık yardımcıları
 docs/
 ├── architecture.drawio       mimari diyagramın kaynağı
-├── ESQL-CheatSheet.md        ES|QL hızlı başvuru notları
+├── ESQL-CheatSheet.md        ES|QL cheat sheet
 ├── Elastic_ESQL_SOC_Rehberi.md
 └── img/                      bu sayfadaki ekran görüntüleri
 ```
 
 ## Teşekkürler ve kaynaklar
 
-* WAF testlerinde kullandığım saldırı örneklerinin büyük kısmını
+* WAF testlerinde kullandığım attack payload'larının büyük kısmını
   [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings)
   projesinden derledim (MIT lisansı).
 * [OWASP Core Rule Set](https://coreruleset.org/) ve
