@@ -1,5 +1,7 @@
 # MyTinySOCLab
 
+**Türkçe** | [English](README.en.md)
+
 **Açık kaynak araçlarla kurulmuş küçük bir SOC laboratuvarı**
 
 Bu repo, tek bir bilgisayarda sıfırdan kurduğum ve uçtan uca çalışan bir
